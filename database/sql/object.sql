@@ -582,6 +582,87 @@ BEGIN
     COMMIT;
 END$$
 
+-- SP 7: Konfirmasi atau Penolakan Pengajuan Sewa Kamar oleh Admin/Operator
+DROP PROCEDURE IF EXISTS sp_konfirmasi_pengajuan_sewa$$
+CREATE PROCEDURE sp_konfirmasi_pengajuan_sewa(
+    IN p_pengajuan_sewa_id BIGINT UNSIGNED,
+    IN p_admin_id INT UNSIGNED,
+    IN p_keputusan VARCHAR(20),
+    IN p_nomor_kontrak VARCHAR(35),
+    IN p_harga_disepakati DECIMAL(12, 2),
+    IN p_jumlah_deposit DECIMAL(12, 2),
+    IN p_catatan VARCHAR(255)
+)
+BEGIN
+    DECLARE v_status VARCHAR(30);
+    DECLARE v_unit_id INT UNSIGNED;
+    DECLARE v_penyewa_id INT UNSIGNED;
+    DECLARE v_tgl_mulai DATE;
+    DECLARE v_tgl_selesai DATE;
+    DECLARE v_kode_pengajuan VARCHAR(40);
+
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION
+    BEGIN
+        ROLLBACK;
+        RESIGNAL;
+    END;
+
+    START TRANSACTION;
+
+    SELECT status_pengajuan, unit_id, penyewa_id, tanggal_mulai, tanggal_selesai, kode_pengajuan
+      INTO v_status, v_unit_id, v_penyewa_id, v_tgl_mulai, v_tgl_selesai, v_kode_pengajuan
+      FROM pengajuan_sewa
+     WHERE pengajuan_sewa_id = p_pengajuan_sewa_id
+       FOR UPDATE;
+
+    IF v_status IS NULL THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'GAGAL: Data pengajuan sewa tidak ditemukan.';
+    END IF;
+
+    IF v_status <> 'MENUNGGU_KONFIRMASI' THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'GAGAL: Pengajuan sewa ini sudah diproses sebelumnya.';
+    END IF;
+
+    IF p_keputusan = 'DISETUJUI' THEN
+        CALL sp_buat_kontrak_sewa(
+            p_nomor_kontrak,
+            v_unit_id,
+            v_penyewa_id,
+            p_admin_id,
+            v_tgl_mulai,
+            v_tgl_selesai,
+            p_harga_disepakati,
+            p_jumlah_deposit
+        );
+
+        UPDATE pengajuan_sewa
+           SET status_pengajuan = 'DISETUJUI',
+               diproses_oleh = p_admin_id,
+               catatan_admin = COALESCE(p_catatan, CONCAT('Kontrak ', p_nomor_kontrak, ' dibuat')),
+               diproses_pada = NOW()
+         WHERE pengajuan_sewa_id = p_pengajuan_sewa_id;
+
+        INSERT INTO log_aktivitas_sistem (waktu_kejadian, akun_id, nama_tabel, aksi, id_referensi, nilai_baru)
+        VALUES (NOW(), p_admin_id, 'pengajuan_sewa', 'UPDATE', CAST(p_pengajuan_sewa_id AS CHAR),
+                CONCAT('DISETUJUI ', v_kode_pengajuan, ' -> ', p_nomor_kontrak));
+    ELSE
+        UPDATE pengajuan_sewa
+           SET status_pengajuan = 'DITOLAK',
+               diproses_oleh = p_admin_id,
+               catatan_admin = p_catatan,
+               diproses_pada = NOW()
+         WHERE pengajuan_sewa_id = p_pengajuan_sewa_id;
+
+        INSERT INTO log_aktivitas_sistem (waktu_kejadian, akun_id, nama_tabel, aksi, id_referensi, nilai_baru)
+        VALUES (NOW(), p_admin_id, 'pengajuan_sewa', 'UPDATE', CAST(p_pengajuan_sewa_id AS CHAR),
+                CONCAT('DITOLAK ', v_kode_pengajuan, ': ', COALESCE(p_catatan, '-')));
+    END IF;
+
+    COMMIT;
+END$$
+
 DELIMITER ;
 
 -- ============================================================================
@@ -718,6 +799,28 @@ LEFT JOIN unit_properti l ON l.unit_id = k.induk_unit_id
 LEFT JOIN unit_properti g ON g.unit_id = l.induk_unit_id
 LEFT JOIN tagihan_bulanan t ON t.kontrak_id = ks.kontrak_id;
 
+-- View 7: Peringkat Properti per Pendapatan (Window Function DENSE_RANK)
+CREATE OR REPLACE VIEW vw_peringkat_pendapatan_properti AS
+SELECT
+    g.unit_id AS gedung_id,
+    g.kode_unit AS kode_gedung,
+    g.nama_unit AS nama_gedung,
+    pm.nama_pemilik,
+    COUNT(DISTINCT k.unit_id) AS total_kamar,
+    COUNT(DISTINCT t.tagihan_id) AS jumlah_tagihan,
+    COALESCE(SUM(t.total_tagihan), 0.00) AS total_tagihan,
+    COALESCE(SUM(t.total_terbayar), 0.00) AS total_pendapatan_terbayar,
+    COALESCE(SUM(t.sisa_tagihan), 0.00) AS total_piutang,
+    DENSE_RANK() OVER (ORDER BY COALESCE(SUM(t.total_terbayar), 0.00) DESC) AS peringkat_pendapatan
+FROM unit_properti g
+JOIN pemilik_properti pm ON pm.pemilik_id = g.pemilik_id
+LEFT JOIN unit_properti l ON l.induk_unit_id = g.unit_id AND l.tipe_unit = 'LANTAI'
+LEFT JOIN unit_properti k ON k.induk_unit_id = l.unit_id AND k.tipe_unit = 'KAMAR'
+LEFT JOIN kontrak_sewa ks ON ks.unit_id = k.unit_id
+LEFT JOIN tagihan_bulanan t ON t.kontrak_id = ks.kontrak_id
+WHERE g.tipe_unit = 'GEDUNG'
+GROUP BY g.unit_id, g.kode_unit, g.nama_unit, pm.nama_pemilik;
+
 -- ============================================================================
 -- E. SCHEDULED EVENT: Pembuatan Tagihan Otomatis Setiap Tanggal 1
 -- ============================================================================
@@ -749,6 +852,7 @@ GRANT SELECT ON db_kos_properti.vw_umur_piutang TO 'kos_laporan'@'%';
 GRANT SELECT ON db_kos_properti.vw_pemakaian_listrik_bulanan TO 'kos_laporan'@'%';
 GRANT SELECT ON db_kos_properti.vw_penyewa_per_pemilik TO 'kos_laporan'@'%';
 GRANT SELECT ON db_kos_properti.vw_portal_tagihan_penyewa TO 'kos_laporan'@'%';
+GRANT SELECT ON db_kos_properti.vw_peringkat_pendapatan_properti TO 'kos_laporan'@'%';
 
 -- 3. User Admin DBA
 GRANT ALL PRIVILEGES ON db_kos_properti.* TO 'kos_admin'@'%' WITH GRANT OPTION;
