@@ -66,12 +66,41 @@ return [
 
         'mariadb' => [
             'driver' => 'mariadb',
+            'read' => [
+                'host' => [
+                    env('DB_READ_HOST', env('DB_HOST', '127.0.0.1')),
+                ],
+            ],
+            'write' => [
+                'host' => [
+                    env('DB_WRITE_HOST', env('DB_HOST', '127.0.0.1')),
+                ],
+            ],
+            'sticky' => true,
             'url' => env('DB_URL'),
-            'host' => env('DB_HOST', '127.0.0.1'),
             'port' => env('DB_PORT', '3306'),
-            'database' => env('DB_DATABASE', 'laravel'),
-            'username' => env('DB_USERNAME', 'root'),
+            'database' => env('DB_DATABASE', 'db_kos_properti'),
+            'username' => env('DB_USERNAME', 'kos_aplikasi'),
             'password' => env('DB_PASSWORD', ''),
+            'unix_socket' => env('DB_SOCKET', ''),
+            'charset' => env('DB_CHARSET', 'utf8mb4'),
+            'collation' => env('DB_COLLATION', 'utf8mb4_unicode_ci'),
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'strict' => true,
+            'engine' => null,
+            'options' => extension_loaded('pdo_mysql') ? array_filter([
+                Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
+            ]) : [],
+        ],
+
+        'mariadb_laporan' => [
+            'driver' => 'mariadb',
+            'host' => env('DB_LAPORAN_HOST', env('DB_HOST', '127.0.0.1')),
+            'port' => env('DB_LAPORAN_PORT', env('DB_PORT', '3306')),
+            'database' => env('DB_LAPORAN_DATABASE', env('DB_DATABASE', 'db_kos_properti')),
+            'username' => env('DB_LAPORAN_USERNAME', 'kos_laporan'),
+            'password' => env('DB_LAPORAN_PASSWORD', ''),
             'unix_socket' => env('DB_SOCKET', ''),
             'charset' => env('DB_CHARSET', 'utf8mb4'),
             'collation' => env('DB_COLLATION', 'utf8mb4_unicode_ci'),

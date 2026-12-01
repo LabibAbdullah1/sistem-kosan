@@ -59,6 +59,7 @@ BEGIN
     DECLARE v_tipe_unit VARCHAR(20);
     DECLARE v_status_unit VARCHAR(20);
     DECLARE v_bentrok INT DEFAULT 0;
+    DECLARE v_kontrak_penyewa_aktif INT DEFAULT 0;
 
     SELECT tipe_unit, status_unit
       INTO v_tipe_unit, v_status_unit
@@ -91,6 +92,17 @@ BEGIN
         IF v_bentrok > 0 THEN
             SIGNAL SQLSTATE '45000'
                 SET MESSAGE_TEXT = 'GAGAL: Kamar sudah memiliki kontrak aktif pada rentang tanggal tersebut.';
+        END IF;
+
+        SELECT COUNT(*)
+          INTO v_kontrak_penyewa_aktif
+          FROM kontrak_sewa
+         WHERE penyewa_id = NEW.penyewa_id
+           AND status_kontrak = 'AKTIF';
+
+        IF v_kontrak_penyewa_aktif > 0 THEN
+            SIGNAL SQLSTATE '45000'
+                SET MESSAGE_TEXT = 'GAGAL: Satu akun penyewa hanya dapat memiliki satu kontrak kamar aktif.';
         END IF;
     END IF;
 END$$
@@ -481,6 +493,91 @@ BEGIN
     INSERT INTO log_aktivitas_sistem (waktu_kejadian, akun_id, nama_tabel, aksi, id_referensi, nilai_baru)
     VALUES (NOW(), p_akun_penyewa_id, 'keluhan_penyewa', 'INSERT', CAST(v_keluhan_baru_id AS CHAR),
             CONCAT('Tiket keluhan ', p_kode_tiket, ': ', p_judul));
+
+    COMMIT;
+END$$
+
+-- SP 6: Konfirmasi atau Penolakan Bukti Pembayaran Penyewa oleh Admin/Operator
+DROP PROCEDURE IF EXISTS sp_konfirmasi_pembayaran_penyewa$$
+CREATE PROCEDURE sp_konfirmasi_pembayaran_penyewa(
+    IN p_pengajuan_id BIGINT UNSIGNED,
+    IN p_admin_id INT UNSIGNED,
+    IN p_keputusan VARCHAR(20),
+    IN p_catatan VARCHAR(255),
+    IN p_kode_pembayaran VARCHAR(40)
+)
+BEGIN
+    DECLARE v_status VARCHAR(30);
+    DECLARE v_tagihan_id BIGINT UNSIGNED;
+    DECLARE v_akun_id INT UNSIGNED;
+    DECLARE v_jumlah DECIMAL(12, 2);
+    DECLARE v_metode VARCHAR(30);
+    DECLARE v_ref VARCHAR(100);
+    DECLARE v_kode_pengajuan VARCHAR(40);
+    DECLARE v_sisa_terkunci DECIMAL(12, 2);
+
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION
+    BEGIN
+        ROLLBACK;
+        RESIGNAL;
+    END;
+
+    START TRANSACTION;
+
+    SELECT status_pengajuan, tagihan_id, akun_id, jumlah_bayar, metode_bayar, referensi_bukti, kode_pengajuan
+      INTO v_status, v_tagihan_id, v_akun_id, v_jumlah, v_metode, v_ref, v_kode_pengajuan
+      FROM pengajuan_pembayaran
+     WHERE pengajuan_id = p_pengajuan_id
+       FOR UPDATE;
+
+    IF v_status IS NULL THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'GAGAL: Data pengajuan pembayaran tidak ditemukan.';
+    END IF;
+
+    IF v_status <> 'MENUNGGU_KONFIRMASI' THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'GAGAL: Pengajuan pembayaran ini sudah diproses sebelumnya.';
+    END IF;
+
+    IF p_keputusan = 'DIKONFIRMASI' THEN
+        SELECT sisa_tagihan
+          INTO v_sisa_terkunci
+          FROM tagihan_bulanan
+         WHERE tagihan_id = v_tagihan_id
+           FOR UPDATE;
+
+        INSERT INTO pembayaran_tagihan (
+            kode_pembayaran, tagihan_id, tanggal_bayar,
+            jumlah_bayar, metode_bayar, referensi_bukti, diinput_oleh, catatan
+        ) VALUES (
+            p_kode_pembayaran, v_tagihan_id, NOW(),
+            v_jumlah, v_metode, COALESCE(v_ref, v_kode_pengajuan), v_akun_id,
+            CONCAT('Disahkan admin dari ', v_kode_pengajuan)
+        );
+
+        UPDATE pengajuan_pembayaran
+           SET status_pengajuan = 'DIKONFIRMASI',
+               dikonfirmasi_oleh = p_admin_id,
+               catatan_admin = COALESCE(p_catatan, CONCAT('Dikonfirmasi sah (', p_kode_pembayaran, ')')),
+               dikonfirmasi_pada = NOW()
+         WHERE pengajuan_id = p_pengajuan_id;
+
+        INSERT INTO log_aktivitas_sistem (waktu_kejadian, akun_id, nama_tabel, aksi, id_referensi, nilai_baru)
+        VALUES (NOW(), p_admin_id, 'pengajuan_pembayaran', 'UPDATE', CAST(p_pengajuan_id AS CHAR),
+                CONCAT('DIKONFIRMASI ', v_kode_pengajuan, ' -> ', p_kode_pembayaran));
+    ELSE
+        UPDATE pengajuan_pembayaran
+           SET status_pengajuan = 'DITOLAK',
+               dikonfirmasi_oleh = p_admin_id,
+               catatan_admin = p_catatan,
+               dikonfirmasi_pada = NOW()
+         WHERE pengajuan_id = p_pengajuan_id;
+
+        INSERT INTO log_aktivitas_sistem (waktu_kejadian, akun_id, nama_tabel, aksi, id_referensi, nilai_baru)
+        VALUES (NOW(), p_admin_id, 'pengajuan_pembayaran', 'UPDATE', CAST(p_pengajuan_id AS CHAR),
+                CONCAT('DITOLAK ', v_kode_pengajuan, ': ', COALESCE(p_catatan, '-')));
+    END IF;
 
     COMMIT;
 END$$

@@ -1,58 +1,140 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Sistem Manajemen Kos & Properti Sewa (`db_kos_properti`)
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Aplikasi manajemen operasional kos multi-pemilik dan portal penghuni berbasis **Laravel 13**, **Inertia.js (React + TypeScript)**, **Blade**, **Tailwind CSS v4**, dan **MariaDB**. Seluruh logika bisnis inti, validasi konkurensi, perhitungan prorata, serta agregasi tagihan dijaga langsung di level database melalui Stored Procedure, Function, Trigger, View, dan Event.
 
-## About Laravel
+---
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## 1. Stack Teknologi & Arsitektur
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+- **Backend:** Laravel 13 (PHP 8.4)
+- **Frontend:** Inertia.js v3, React, TypeScript, Tailwind CSS v4, Lucide React
+- **Cetak Dokumen:** Blade Template (`resources/views/print/invoice.blade.php`)
+- **Database:** MariaDB (`db_kos_properti`)
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+### Prinsip Arsitektur Database-First
+1. **Pemisahan Koneksi & Least Privilege (`config/database.php`):**
+   - `mariadb`: Menggunakan user `kos_aplikasi` dengan pemisahan blok host `read` dan `write` untuk seluruh operasi CRUD dan eksekusi Stored Procedure (`CALL sp_...`).
+   - `mariadb_laporan`: Menggunakan user `kos_laporan` dengan hak akses `SELECT` terbatas hanya pada 6 `VIEW` laporan dan portal.
+   - Session dan cache Laravel menggunakan driver `file` agar tidak mengubah skema tabel domain.
+2. **Penanganan `SQLSTATE 45000` (`app/Services/DatabaseProcedureService.php`):**
+   - Setiap penolakan dari Trigger atau Stored Procedure (`SIGNAL SQLSTATE '45000'` / error MySQL `1644`) ditangkap dari `QueryException`, dibersihkan pesannya, dan dikonversi menjadi `ValidationException` yang tampil sebagai toast notifikasi di UI tanpa error HTTP 500.
 
-## Learning Laravel
+---
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+## 2. Peran Pengguna & Matriks Hak Akses
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+Autentikasi terpusat pada tabel `akun_pengguna` (`akun_id`, `username`, `email`, `password_hash`, `peran`, `status_aktif`) dan diproteksi oleh middleware `EnsureUserRole`.
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+### A. Tamu / Publik (`guest`)
+Pengguna yang belum masuk ke sistem dapat mengakses:
+- **Landing Page (`/`):** Informasi ringkas sistem, jumlah gedung dan kamar tersedia secara langsung, katalog kamar unggulan beserta tarif sewa dan tarif listrik per kWh, serta ringkasan portal peran.
+- **Masuk (`/login`):** Login menggunakan `email` atau `username` serta tombol isi cepat akun uji coba.
+- **Registrasi Penyewa Baru (`/register`):** Pendaftaran mandiri calon penyewa yang membuat baris `akun_pengguna` (`peran = 'PENYEWA'`) dan profil `penyewa` secara atomik, lalu otomatis masuk ke `/tenant/dashboard`.
 
-## Agentic Development
+### B. Admin (`ADMIN`)
+Memiliki akses penuh ke seluruh modul operasional, master data, transaksi, laporan, dan audit sistem:
+- **Dashboard Operasional (`/admin/dashboard`):** Ringkasan okupansi kamar, kontrak aktif, total piutang berjalan, keluhan terbuka, dan tagihan terbaru.
+- **Master Data:**
+  - Pemilik Properti (`/admin/pemilik`): CRUD data pemilik, rekening pencairan, dan pembuatan akun login `PEMILIK`.
+  - Unit Properti (`/admin/unit`): Pengelolaan hierarki `GEDUNG -> LANTAI -> KAMAR`, tarif kWh, harga sewa, status unit (`TERSEDIA`, `TERISI`, `PERBAIKAN`, `NONAKTIF`), dan fasilitas bawaan kamar (`unit_fasilitas`).
+  - Master Fasilitas (`/admin/fasilitas`): Katalog fasilitas bulanan (WiFi, laundry, parkir, cleaning).
+  - Data Penyewa (`/admin/penyewa`): CRUD identitas penyewa (NIK 16 digit unik, kontak darurat) dan akun login `PENYEWA`.
+- **Transaksi Inti:**
+  - Kontrak Sewa (`/admin/kontrak`): Pembuatan kontrak melalui `sp_buat_kontrak_sewa` dan perubahan status kontrak (`SELESAI` / `DIBATALKAN`).
+  - Meter Listrik (`/admin/meter-listrik`): Input `meter_awal` dan `meter_akhir` per periode `YYYY-MM`.
+  - Tagihan & Pembayaran (`/admin/tagihan`, `/admin/tagihan/{id}`, `/admin/tagihan/{id}/cetak`): Generate tagihan bulanan idempoten via `sp_generate_tagihan_bulanan`, catat pembayaran langsung via `sp_bayar_tagihan_cicilan`, dan cetak invoice Blade.
+  - Konfirmasi Pembayaran (`/admin/konfirmasi-pembayaran`): Memeriksa gambar bukti bayar yang diunggah penyewa, lalu mengesahkan (`DIKONFIRMASI`) atau menolak (`DITOLAK`) melalui `sp_konfirmasi_pembayaran_penyewa`.
+- **Keluhan Penghuni (`/admin/keluhan`):** Menindaklanjuti tiket keluhan (`DIAJUKAN`, `DIPROSES`, `SELESAI`, `DITOLAK`) beserta catatan petugas.
+- **Laporan Analitik (`kos_laporan`):**
+  - Okupansi Properti (`/admin/laporan/okupansi` -> `vw_okupansi_properti`)
+  - Umur Piutang (`/admin/laporan/piutang` -> `vw_umur_piutang`)
+  - Pemakaian Listrik (`/admin/laporan/listrik` -> `vw_pemakaian_listrik_bulanan`)
+  - Direktori Penyewa Tersamar (`/admin/laporan/penyewa` -> `vw_penyewa_terbatas`)
+- **Audit Log Sistem (`/admin/audit-logs`, khusus `ADMIN`):** Menampilkan log kronologis dari tabel partisi `log_aktivitas_sistem` dengan filter tabel, aksi, dan kata kunci.
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+### C. Operator (`OPERATOR`)
+Memiliki seluruh hak akses operasional dan laporan yang sama dengan `ADMIN` (`/admin/dashboard`, master data, kontrak, meter listrik, tagihan, konfirmasi pembayaran, keluhan, dan 4 halaman laporan), **kecuali** halaman Audit Log Sistem (`/admin/audit-logs` akan mengembalikan `403`).
 
-```bash
-composer require laravel/boost --dev
+### D. Pemilik Properti (`PEMILIK`)
+Aplikasi ini mendukung **multi-pemilik** yang propertinya dikelola oleh satu pengelola. Setiap akun `PEMILIK` diarahkan ke `/owner/dashboard` dan hanya dapat melihat data penyewa pada properti miliknya sendiri melalui `vw_penyewa_per_pemilik` (difilter `pemilik_akun_id = Auth::id()` pada koneksi `mariadb_laporan`).
 
-php artisan boost:install
-```
+### E. Penyewa (`PENYEWA`)
+Setiap penghuni memiliki portal mandiri pada prefix `/tenant/*`:
+- **Ringkasan Kamar (`/tenant/dashboard`):** Menampilkan kode kamar aktif, detail kontrak, status deposit jaminan, dan total tagihan belum lunas.
+- **Tagihan & Cicilan (`/tenant/tagihan`):**
+  - Melihat rincian tagihan dari `vw_portal_tagihan_penyewa` dan mencetak invoice (`/tenant/tagihan/{id}/cetak`).
+  - Mengunggah gambar bukti pembayaran (`JPG`, `PNG`, `WEBP`) beserta nominal dan metode (`QRIS`, `TRANSFER_BANK`, `VIRTUAL_ACCOUNT`).
+  - Selama belum dikonfirmasi oleh Admin/Operator, pengajuan berstatus `MENUNGGU_KONFIRMASI` dan belum mengurangi `sisa_tagihan`.
+- **Tiket Keluhan (`/tenant/keluhan`):** Mengajukan keluhan perbaikan pada kontrak `AKTIF` melalui `sp_penyewa_ajukan_keluhan` dan memantau catatan penanganan petugas.
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+---
 
-## Contributing
+## 3. Alur Proses Bisnis Utama
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+### 1. Kontrak Sewa & Pencegahan Bentrok
+- Pembuatan kontrak memanggil `CALL sp_buat_kontrak_sewa(...)` yang mengunci baris kamar (`SELECT ... FOR UPDATE`).
+- Trigger `trg_bi_kontrak_validasi` memastikan:
+  - Unit bertipe `KAMAR` dan tidak berstatus `PERBAIKAN` atau `NONAKTIF`.
+  - Tidak ada kontrak `AKTIF` lain pada kamar dan rentang tanggal yang bertabrakan.
+  - **Satu akun penyewa hanya dapat memiliki satu kontrak kamar `AKTIF`** pada waktu yang bersamaan.
+- Setelah berhasil, deposit awal disimpan ke `deposit_kontrak`, status kamar berubah menjadi `TERISI`, dan aktivitas dicatat ke `log_aktivitas_sistem`.
 
-## Code of Conduct
+### 2. Pencatatan Meter Listrik & Tagihan Bulanan
+- Input meter bulanan divalidasi oleh `trg_bi_meter_listrik_validasi` agar `meter_akhir >= meter_awal` dan `meter_awal` tidak lebih kecil dari `meter_akhir` periode sebelumnya.
+- Kolom `pemakaian_kwh` dihitung otomatis oleh database (`GENERATED ALWAYS AS (meter_akhir - meter_awal) STORED`).
+- Penerbitan tagihan berjalan otomatis setiap tanggal 1 via Event `evt_generate_tagihan_tanggal_1` atau dipicu manual via `CALL sp_generate_tagihan_bulanan(periode, akun_id)`. Fungsi `fn_hitung_sewa_prorata` menghitung sewa prorata harian untuk bulan pertama/terakhir, dan `INSERT IGNORE` + `UNIQUE (kontrak_id, periode_bulan)` menjamin proses bersifat idempoten.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+### 3. Pembayaran Cicilan & Konfirmasi Admin
+- **Pembayaran langsung di loket (Admin/Operator):** Memanggil `CALL sp_bayar_tagihan_cicilan(...)`. Validasi sisa tagihan dijaga oleh `trg_bi_pembayaran_validasi` dan saldo diperbarui otomatis oleh `trg_ai_pembayaran_ringkasan` (`BELUM` -> `SEBAGIAN` -> `LUNAS`).
+- **Pembayaran mandiri tanpa tatap muka (Penyewa):**
+  1. Penyewa mengunggah foto bukti transfer/QRIS pada `/tenant/tagihan` -> tersimpan di `pengajuan_pembayaran` dengan status `MENUNGGU_KONFIRMASI`.
+  2. Admin/Operator meninjau foto bukti pada `/admin/konfirmasi-pembayaran` lalu memanggil `CALL sp_konfirmasi_pembayaran_penyewa(...)`.
+  3. Jika `DIKONFIRMASI`, prosedur memasukkan pembayaran resmi ke `pembayaran_tagihan`, memicu `trg_ai_pembayaran_ringkasan` untuk memperbarui status tagihan, dan mengubah status pengajuan menjadi `DIKONFIRMASI`.
+  4. Jika `DITOLAK`, pengajuan ditandai `DITOLAK` beserta alasan penolakan tanpa mengubah saldo tagihan.
 
-## Security Vulnerabilities
+---
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+## 4. Objek Database (`database/sql/`)
 
-## License
+- `database/sql/ddl.sql`: 15 tabel (`akun_pengguna`, `pemilik_properti`, `unit_properti`, `master_fasilitas`, `unit_fasilitas`, `penyewa`, `kontrak_sewa`, `kontrak_fasilitas`, `deposit_kontrak`, `pencatatan_meter_listrik`, `tagihan_bulanan`, `pembayaran_tagihan`, `pengajuan_pembayaran`, `keluhan_penyewa`, `log_aktivitas_sistem` dengan `PARTITION BY RANGE`), constraint `CHECK`/`UNIQUE`/FK, serta 3 composite index.
+- `database/sql/object.sql`:
+  - 1 Function: `fn_hitung_sewa_prorata`
+  - 5 Trigger: `trg_bi_kontrak_validasi`, `trg_bi_meter_listrik_validasi`, `trg_bi_pembayaran_validasi`, `trg_ai_pembayaran_ringkasan`, `trg_au_kontrak_audit_log`
+  - 6 Stored Procedure: `sp_buat_kontrak_sewa`, `sp_generate_tagihan_bulanan`, `sp_bayar_tagihan_cicilan`, `sp_penyewa_bayar_cicilan`, `sp_penyewa_ajukan_keluhan`, `sp_konfirmasi_pembayaran_penyewa`
+  - 6 View: `vw_penyewa_terbatas`, `vw_okupansi_properti`, `vw_umur_piutang`, `vw_pemakaian_listrik_bulanan`, `vw_penyewa_per_pemilik`, `vw_portal_tagihan_penyewa`
+  - 1 Event: `evt_generate_tagihan_tanggal_1`
+  - 3 User Database: `kos_aplikasi`, `kos_laporan`, `kos_admin`
+- `database/sql/seed.sql`: Data awal akun 4 peran, 2 pemilik berbeda, 2 gedung (14 unit), fasilitas, penyewa, kontrak, meter listrik, tagihan, dan SP generator data uji massal (`sp_seed_massal_transaksi`).
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+---
+
+## 5. Akun Uji Coba (`seed.sql`)
+
+Seluruh akun bawaan menggunakan kata sandi `password`:
+
+| Peran | Username | Email | Halaman Tujuan |
+| :--- | :--- | :--- | :--- |
+| `ADMIN` | `system_cron` | `cron@kosproperti.id` | `/admin/dashboard` |
+| `OPERATOR` | `admin_rizky` | `rizky@kosproperti.id` | `/admin/dashboard` |
+| `OPERATOR` | `admin_nadia` | `nadia@kosproperti.id` | `/admin/dashboard` |
+| `PEMILIK` | `owner_hendra` | `hendra@kosproperti.id` | `/owner/dashboard` |
+| `PEMILIK` | `owner_siti` | `siti@kosproperti.id` | `/owner/dashboard` |
+| `PENYEWA` | `tenant_fauzan` | `fauzan@email.com` | `/tenant/dashboard` |
+| `PENYEWA` | `tenant_rina` | `rina.k@email.com` | `/tenant/dashboard` |
+| `PENYEWA` | `tenant_dimas` | `dimas.p@email.com` | `/tenant/dashboard` |
+
+---
+
+## 6. Menjalankan & Menguji Aplikasi Secara Lokal
+
+1. Pastikan MariaDB sudah memuat `database/sql/ddl.sql`, `database/sql/object.sql`, dan `database/sql/seed.sql`, serta konfigurasi `.env` mengarah ke `db_kos_properti` (`kos_aplikasi` & `kos_laporan`).
+2. Jalankan build frontend dan server lokal:
+   ```sh
+   npm run build
+   php artisan serve
+   ```
+3. Jalankan pemeriksaan TypeScript dan suite pengujian PHPUnit:
+   ```sh
+   npx tsc --noEmit
+   php artisan test --filter=SistemKosanTest
+   ```

@@ -272,6 +272,37 @@ CREATE TABLE pembayaran_tagihan (
         ON UPDATE CASCADE
 ) ENGINE=InnoDB;
 
+-- 12b. Tabel Pengajuan Bukti Pembayaran Penyewa (Menunggu Konfirmasi Admin)
+CREATE TABLE pengajuan_pembayaran (
+    pengajuan_id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    kode_pengajuan VARCHAR(40) NOT NULL,
+    tagihan_id BIGINT UNSIGNED NOT NULL,
+    akun_id INT UNSIGNED NOT NULL,
+    jumlah_bayar DECIMAL(12, 2) NOT NULL,
+    metode_bayar ENUM('TRANSFER_BANK', 'QRIS', 'VIRTUAL_ACCOUNT') NOT NULL DEFAULT 'QRIS',
+    referensi_bukti VARCHAR(100) NULL,
+    bukti_path VARCHAR(255) NOT NULL,
+    status_pengajuan ENUM('MENUNGGU_KONFIRMASI', 'DIKONFIRMASI', 'DITOLAK') NOT NULL DEFAULT 'MENUNGGU_KONFIRMASI',
+    dikonfirmasi_oleh INT UNSIGNED NULL,
+    catatan_admin VARCHAR(255) NULL,
+    dibuat_pada TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    dikonfirmasi_pada DATETIME NULL,
+    CONSTRAINT uq_pengajuan_kode UNIQUE (kode_pengajuan),
+    CONSTRAINT chk_pengajuan_jumlah CHECK (jumlah_bayar > 0),
+    CONSTRAINT fk_pengajuan_tagihan FOREIGN KEY (tagihan_id)
+        REFERENCES tagihan_bulanan(tagihan_id)
+        ON DELETE RESTRICT
+        ON UPDATE CASCADE,
+    CONSTRAINT fk_pengajuan_akun FOREIGN KEY (akun_id)
+        REFERENCES akun_pengguna(akun_id)
+        ON DELETE RESTRICT
+        ON UPDATE CASCADE,
+    CONSTRAINT fk_pengajuan_admin FOREIGN KEY (dikonfirmasi_oleh)
+        REFERENCES akun_pengguna(akun_id)
+        ON DELETE SET NULL
+        ON UPDATE CASCADE
+) ENGINE=InnoDB;
+
 -- 13. Tabel Keluhan & Permintaan Perbaikan Penyewa (Interaksi Level Penyewa)
 CREATE TABLE keluhan_penyewa (
     keluhan_id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
