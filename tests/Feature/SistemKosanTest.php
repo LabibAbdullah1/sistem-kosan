@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\AkunPengguna;
 use App\Models\PengajuanPembayaran;
+use App\Models\PengajuanSewa;
 use App\Models\Penyewa;
 use App\Models\TagihanBulanan;
 use App\Services\DatabaseProcedureService;
@@ -199,9 +200,125 @@ class SistemKosanTest extends TestCase
         $admin = AkunPengguna::where('username', 'system_cron')->firstOrFail();
 
         $this->actingAs($admin)->get('/admin/laporan/okupansi')->assertStatus(200);
+        $this->actingAs($admin)->get('/admin/laporan/pendapatan')->assertStatus(200);
         $this->actingAs($admin)->get('/admin/laporan/piutang')->assertStatus(200);
         $this->actingAs($admin)->get('/admin/laporan/listrik')->assertStatus(200);
         $this->actingAs($admin)->get('/admin/laporan/penyewa')->assertStatus(200);
         $this->actingAs($admin)->get('/admin/tagihan/1/cetak')->assertStatus(200);
+    }
+
+    public function test_tenant_can_book_available_room_and_admin_processes_via_sp(): void
+    {
+        $fauzan = AkunPengguna::where('username', 'tenant_fauzan')->firstOrFail();
+        $reza = AkunPengguna::where('username', 'tenant_reza')->firstOrFail();
+        $operator = AkunPengguna::where('username', 'admin_rizky')->firstOrFail();
+
+        // Fauzan already has an active contract, so booking must be rejected.
+        $this->actingAs($fauzan)->post('/tenant/pemesanan-kamar', [
+            'unit_id' => 6,
+            'tanggal_mulai' => '2026-12-01',
+            'tanggal_selesai' => '2027-06-01',
+        ])->assertSessionHasErrors('database');
+
+        // Reza has no active contract and can submit a booking for A-103 (unit_id = 6).
+        $this->actingAs($reza)->post('/tenant/pemesanan-kamar', [
+            'unit_id' => 6,
+            'tanggal_mulai' => '2026-12-01',
+            'tanggal_selesai' => '2027-06-01',
+            'catatan_penyewa' => 'Uji pemesanan mandiri',
+        ])->assertSessionHas('success');
+
+        $booking = PengajuanSewa::latest('pengajuan_sewa_id')->firstOrFail();
+        $this->assertSame('MENUNGGU_KONFIRMASI', $booking->status_pengajuan);
+
+        // Second concurrent booking while pending must be rejected.
+        $this->actingAs($reza)->post('/tenant/pemesanan-kamar', [
+            'unit_id' => 7,
+            'tanggal_mulai' => '2026-12-01',
+            'tanggal_selesai' => '2027-06-01',
+        ])->assertSessionHasErrors('database');
+
+        // Admin views & rejects via sp_konfirmasi_pengajuan_sewa.
+        $this->actingAs($operator)->get('/admin/pemesanan-kamar')->assertStatus(200);
+        $this->actingAs($operator)->post("/admin/pemesanan-kamar/{$booking->pengajuan_sewa_id}/reject", [
+            'catatan_admin' => 'Uji tolak pemesanan',
+        ])->assertSessionHas('success');
+
+        $booking->refresh();
+        $this->assertSame('DITOLAK', $booking->status_pengajuan);
+
+        $booking->delete();
+    }
+
+    public function test_seed_accounts_use_password123_and_strict_validation_works(): void
+    {
+        $this->post('/login', [
+            'login' => 'fauzan@email.com',
+            'password' => 'password123',
+        ])->assertRedirect('/tenant/dashboard');
+
+        $this->post('/logout');
+
+        $this->post('/register', [
+            'nama_lengkap' => 'Uji Validasi',
+            'username' => 'uji_val_1',
+            'email' => 'uji_val_1@email.com',
+            'password' => '12345',
+            'password_confirmation' => '12345',
+            'nik' => '147101010101ABCD',
+            'jenis_kelamin' => 'L',
+            'no_hp' => '0812ABCD',
+            'pekerjaan' => 'Mahasiswa',
+            'kontak_darurat_nama' => 'Budi',
+            'kontak_darurat_hp' => '0812XYZ',
+            'alamat_asal' => 'Pekanbaru',
+        ])->assertSessionHasErrors(['nik', 'no_hp', 'kontak_darurat_hp', 'password']);
+    }
+
+    public function test_tenant_can_update_profile_and_password_while_admin_can_only_reset_password(): void
+    {
+        $reza = AkunPengguna::where('username', 'tenant_reza')->firstOrFail();
+        $operator = AkunPengguna::where('username', 'admin_rizky')->firstOrFail();
+        $penyewaReza = Penyewa::where('akun_id', $reza->akun_id)->firstOrFail();
+
+        $this->actingAs($reza)->get('/tenant/pengaturan')->assertStatus(200);
+
+        // Wrong current password must fail.
+        $this->actingAs($reza)->put('/tenant/pengaturan/password', [
+            'current_password' => 'salah123',
+            'password' => 'baru1234',
+            'password_confirmation' => 'baru1234',
+        ])->assertSessionHasErrors('current_password');
+
+        // Valid password change succeeds.
+        $this->actingAs($reza)->put('/tenant/pengaturan/password', [
+            'current_password' => 'password123',
+            'password' => 'baru1234',
+            'password_confirmation' => 'baru1234',
+        ])->assertSessionHas('success');
+
+        // Admin cannot edit tenant profile (PUT route removed -> 405).
+        $this->actingAs($operator)->put("/admin/penyewa/{$penyewaReza->penyewa_id}", [
+            'nama_lengkap' => 'Diubah Admin',
+        ])->assertStatus(405);
+
+        // Admin can reset tenant password without knowing old password.
+        $this->actingAs($operator)->post("/admin/penyewa/{$penyewaReza->penyewa_id}/reset-password", [
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+        ])->assertSessionHas('success');
+    }
+
+    public function test_logged_out_responses_prevent_back_button_cache(): void
+    {
+        $operator = AkunPengguna::where('username', 'admin_rizky')->firstOrFail();
+
+        $dashboard = $this->actingAs($operator)->get('/admin/dashboard');
+        $dashboard->assertStatus(200);
+        $this->assertStringContainsString('no-store', (string) $dashboard->headers->get('Cache-Control'));
+
+        $this->post('/logout')->assertRedirect('/login');
+        $this->get('/admin/dashboard')->assertRedirect('/login');
+        $this->get('/tenant/dashboard')->assertRedirect('/login');
     }
 }

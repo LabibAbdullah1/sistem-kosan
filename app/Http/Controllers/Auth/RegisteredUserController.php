@@ -29,16 +29,19 @@ class RegisteredUserController extends Controller
             'password' => ['required', 'string', 'min:6', 'confirmed'],
             'nik' => ['required', 'digits:16', 'unique:mariadb.penyewa,nik'],
             'jenis_kelamin' => ['required', 'in:L,P'],
-            'no_hp' => ['required', 'string', 'max:20'],
+            'no_hp' => ['required', 'regex:/^[0-9]{8,20}$/'],
             'pekerjaan' => ['required', 'string', 'max:80'],
             'kontak_darurat_nama' => ['required', 'string', 'max:100'],
-            'kontak_darurat_hp' => ['required', 'string', 'max:20'],
+            'kontak_darurat_hp' => ['required', 'regex:/^[0-9]{8,20}$/'],
             'alamat_asal' => ['required', 'string'],
         ], [
             'nik.digits' => 'NIK harus tepat 16 digit angka.',
             'nik.unique' => 'NIK sudah terdaftar.',
+            'no_hp.regex' => 'Nomor HP wajib berupa angka (8-20 digit).',
+            'kontak_darurat_hp.regex' => 'Nomor HP kontak darurat wajib berupa angka (8-20 digit).',
             'username.unique' => 'Username sudah digunakan.',
             'email.unique' => 'Email sudah terdaftar.',
+            'password.min' => 'Kata sandi minimal 6 karakter.',
             'password.confirmed' => 'Konfirmasi kata sandi tidak cocok.',
         ]);
 

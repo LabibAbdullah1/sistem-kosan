@@ -1,6 +1,12 @@
 import { Head, Link, useForm } from '@inertiajs/react';
 import { type FormEvent } from 'react';
+import PasswordInput from '@/Components/PasswordInput';
+import PasswordMatchIndicator from '@/Components/PasswordMatchIndicator';
 import ToastContainer from '@/Components/ToastContainer';
+
+function onlyDigits(val: string): string {
+    return val.replace(/\D/g, '');
+}
 
 export default function Register() {
     const { data, setData, post, processing, errors } = useForm({
@@ -59,14 +65,16 @@ export default function Register() {
 
                         <div>
                             <label htmlFor="nik" className="mb-1 block text-sm font-medium text-[#000000]">
-                                NIK (16 digit)
+                                NIK (16 digit angka)
                             </label>
                             <input
                                 id="nik"
                                 type="text"
+                                inputMode="numeric"
                                 maxLength={16}
                                 value={data.nik}
-                                onChange={(e) => setData('nik', e.target.value)}
+                                onChange={(e) => setData('nik', onlyDigits(e.target.value))}
+                                placeholder="1471010101010001"
                                 className="min-h-[44px] w-full rounded-[5px] border border-[#e4e4e7] px-3 font-mono-num text-sm"
                             />
                             {errors.nik ? <p className="mt-1 text-xs text-rose-700">{errors.nik}</p> : null}
@@ -106,14 +114,13 @@ export default function Register() {
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div>
                             <label htmlFor="password" className="mb-1 block text-sm font-medium text-[#000000]">
-                                Kata sandi
+                                Kata sandi (minimal 6 karakter)
                             </label>
-                            <input
+                            <PasswordInput
                                 id="password"
-                                type="password"
                                 value={data.password}
-                                onChange={(e) => setData('password', e.target.value)}
-                                className="min-h-[44px] w-full rounded-[5px] border border-[#e4e4e7] px-3 text-sm"
+                                onValueChange={(val) => setData('password', val)}
+                                autoComplete="new-password"
                             />
                             {errors.password ? <p className="mt-1 text-xs text-rose-700">{errors.password}</p> : null}
                         </div>
@@ -122,15 +129,16 @@ export default function Register() {
                             <label htmlFor="password_confirmation" className="mb-1 block text-sm font-medium text-[#000000]">
                                 Konfirmasi kata sandi
                             </label>
-                            <input
+                            <PasswordInput
                                 id="password_confirmation"
-                                type="password"
                                 value={data.password_confirmation}
-                                onChange={(e) => setData('password_confirmation', e.target.value)}
-                                className="min-h-[44px] w-full rounded-[5px] border border-[#e4e4e7] px-3 text-sm"
+                                onValueChange={(val) => setData('password_confirmation', val)}
+                                autoComplete="new-password"
                             />
                         </div>
                     </div>
+
+                    <PasswordMatchIndicator password={data.password} confirmation={data.password_confirmation} />
 
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                         <div>
@@ -150,13 +158,16 @@ export default function Register() {
 
                         <div>
                             <label htmlFor="no_hp" className="mb-1 block text-sm font-medium text-[#000000]">
-                                No. HP
+                                No. HP (angka)
                             </label>
                             <input
                                 id="no_hp"
                                 type="text"
+                                inputMode="numeric"
+                                maxLength={20}
                                 value={data.no_hp}
-                                onChange={(e) => setData('no_hp', e.target.value)}
+                                onChange={(e) => setData('no_hp', onlyDigits(e.target.value))}
+                                placeholder="081234567890"
                                 className="min-h-[44px] w-full rounded-[5px] border border-[#e4e4e7] px-3 font-mono-num text-sm"
                             />
                             {errors.no_hp ? <p className="mt-1 text-xs text-rose-700">{errors.no_hp}</p> : null}
@@ -196,13 +207,16 @@ export default function Register() {
 
                         <div>
                             <label htmlFor="kontak_darurat_hp" className="mb-1 block text-sm font-medium text-[#000000]">
-                                HP kontak darurat
+                                HP kontak darurat (angka)
                             </label>
                             <input
                                 id="kontak_darurat_hp"
                                 type="text"
+                                inputMode="numeric"
+                                maxLength={20}
                                 value={data.kontak_darurat_hp}
-                                onChange={(e) => setData('kontak_darurat_hp', e.target.value)}
+                                onChange={(e) => setData('kontak_darurat_hp', onlyDigits(e.target.value))}
+                                placeholder="081298765432"
                                 className="min-h-[44px] w-full rounded-[5px] border border-[#e4e4e7] px-3 font-mono-num text-sm"
                             />
                             {errors.kontak_darurat_hp ? (

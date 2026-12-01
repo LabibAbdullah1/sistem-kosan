@@ -101,4 +101,17 @@ class LaporanController extends Controller
             'filters' => ['search' => $search],
         ]);
     }
+
+    public function pendapatan(): Response
+    {
+        $rows = DB::connection('mariadb_laporan')
+            ->table('vw_peringkat_pendapatan_properti')
+            ->orderBy('peringkat_pendapatan')
+            ->orderBy('nama_gedung')
+            ->get();
+
+        return Inertia::render('Admin/Laporan/Pendapatan', [
+            'rows' => $rows,
+        ]);
+    }
 }

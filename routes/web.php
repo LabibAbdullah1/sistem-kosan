@@ -10,6 +10,7 @@ use App\Http\Controllers\Admin\LaporanController;
 use App\Http\Controllers\Admin\MeterListrikController;
 use App\Http\Controllers\Admin\PembayaranController;
 use App\Http\Controllers\Admin\PemilikController;
+use App\Http\Controllers\Admin\PengajuanSewaAdminController;
 use App\Http\Controllers\Admin\PenyewaController;
 use App\Http\Controllers\Admin\TagihanController;
 use App\Http\Controllers\Admin\UnitPropertiController;
@@ -17,9 +18,11 @@ use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\LandingController;
 use App\Http\Controllers\Owner\OwnerPortalController;
+use App\Http\Controllers\Tenant\TenantBookingController;
 use App\Http\Controllers\Tenant\TenantDashboardController;
 use App\Http\Controllers\Tenant\TenantKeluhanController;
 use App\Http\Controllers\Tenant\TenantPembayaranController;
+use App\Http\Controllers\Tenant\TenantProfileController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -59,12 +62,16 @@ Route::prefix('admin')
 
         Route::get('/penyewa', [PenyewaController::class, 'index'])->name('penyewa.index');
         Route::post('/penyewa', [PenyewaController::class, 'store'])->name('penyewa.store');
-        Route::put('/penyewa/{penyewaId}', [PenyewaController::class, 'update'])->name('penyewa.update');
+        Route::post('/penyewa/{penyewaId}/reset-password', [PenyewaController::class, 'resetPassword'])->name('penyewa.reset-password');
         Route::delete('/penyewa/{penyewaId}', [PenyewaController::class, 'destroy'])->name('penyewa.destroy');
 
         Route::get('/kontrak', [KontrakSewaController::class, 'index'])->name('kontrak.index');
         Route::post('/kontrak', [KontrakSewaController::class, 'store'])->name('kontrak.store');
         Route::patch('/kontrak/{kontrakId}/status', [KontrakSewaController::class, 'updateStatus'])->name('kontrak.status');
+
+        Route::get('/pemesanan-kamar', [PengajuanSewaAdminController::class, 'index'])->name('pemesanan.index');
+        Route::post('/pemesanan-kamar/{pengajuanSewaId}/approve', [PengajuanSewaAdminController::class, 'approve'])->name('pemesanan.approve');
+        Route::post('/pemesanan-kamar/{pengajuanSewaId}/reject', [PengajuanSewaAdminController::class, 'reject'])->name('pemesanan.reject');
 
         Route::get('/meter-listrik', [MeterListrikController::class, 'index'])->name('meter.index');
         Route::post('/meter-listrik', [MeterListrikController::class, 'store'])->name('meter.store');
@@ -86,6 +93,7 @@ Route::prefix('admin')
         Route::get('/laporan/okupansi', [LaporanController::class, 'okupansi'])->name('laporan.okupansi');
         Route::get('/laporan/piutang', [LaporanController::class, 'piutang'])->name('laporan.piutang');
         Route::get('/laporan/listrik', [LaporanController::class, 'listrik'])->name('laporan.listrik');
+        Route::get('/laporan/pendapatan', [LaporanController::class, 'pendapatan'])->name('laporan.pendapatan');
         Route::get('/laporan/penyewa', [LaporanController::class, 'penyewa'])->name('laporan.penyewa');
 
         Route::get('/audit-logs', [AuditLogController::class, 'index'])
@@ -105,10 +113,14 @@ Route::prefix('tenant')
     ->name('tenant.')
     ->group(function () {
         Route::get('/dashboard', [TenantDashboardController::class, 'index'])->name('dashboard');
+        Route::post('/pemesanan-kamar', [TenantBookingController::class, 'store'])->name('pemesanan.store');
         Route::get('/tagihan', [TenantPembayaranController::class, 'index'])->name('tagihan.index');
         Route::post('/tagihan/{tagihanId}/bayar', [TenantPembayaranController::class, 'store'])->name('tagihan.bayar');
         Route::get('/pengajuan-pembayaran/{pengajuanId}/bukti', [TenantPembayaranController::class, 'bukti'])->name('pengajuan.bukti');
         Route::get('/tagihan/{tagihanId}/cetak', [TenantPembayaranController::class, 'print'])->name('tagihan.print');
         Route::get('/keluhan', [TenantKeluhanController::class, 'index'])->name('keluhan.index');
         Route::post('/keluhan', [TenantKeluhanController::class, 'store'])->name('keluhan.store');
+        Route::get('/pengaturan', [TenantProfileController::class, 'edit'])->name('pengaturan.edit');
+        Route::put('/pengaturan/profil', [TenantProfileController::class, 'updateProfile'])->name('pengaturan.profil');
+        Route::put('/pengaturan/password', [TenantProfileController::class, 'updatePassword'])->name('pengaturan.password');
     });

@@ -303,6 +303,36 @@ CREATE TABLE pengajuan_pembayaran (
         ON UPDATE CASCADE
 ) ENGINE=InnoDB;
 
+-- 12c. Tabel Pengajuan Pemesanan Kamar oleh Penyewa (Menunggu Konfirmasi Admin)
+CREATE TABLE pengajuan_sewa (
+    pengajuan_sewa_id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    kode_pengajuan VARCHAR(40) NOT NULL,
+    unit_id INT UNSIGNED NOT NULL,
+    penyewa_id INT UNSIGNED NOT NULL,
+    tanggal_mulai DATE NOT NULL,
+    tanggal_selesai DATE NOT NULL,
+    catatan_penyewa VARCHAR(255) NULL,
+    status_pengajuan ENUM('MENUNGGU_KONFIRMASI', 'DISETUJUI', 'DITOLAK') NOT NULL DEFAULT 'MENUNGGU_KONFIRMASI',
+    diproses_oleh INT UNSIGNED NULL,
+    catatan_admin VARCHAR(255) NULL,
+    dibuat_pada TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    diproses_pada DATETIME NULL,
+    CONSTRAINT uq_pengajuan_sewa_kode UNIQUE (kode_pengajuan),
+    CONSTRAINT chk_pengajuan_sewa_tgl CHECK (tanggal_selesai > tanggal_mulai),
+    CONSTRAINT fk_ps_unit FOREIGN KEY (unit_id)
+        REFERENCES unit_properti(unit_id)
+        ON DELETE RESTRICT
+        ON UPDATE CASCADE,
+    CONSTRAINT fk_ps_penyewa FOREIGN KEY (penyewa_id)
+        REFERENCES penyewa(penyewa_id)
+        ON DELETE RESTRICT
+        ON UPDATE CASCADE,
+    CONSTRAINT fk_ps_admin FOREIGN KEY (diproses_oleh)
+        REFERENCES akun_pengguna(akun_id)
+        ON DELETE SET NULL
+        ON UPDATE CASCADE
+) ENGINE=InnoDB;
+
 -- 13. Tabel Keluhan & Permintaan Perbaikan Penyewa (Interaksi Level Penyewa)
 CREATE TABLE keluhan_penyewa (
     keluhan_id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,

@@ -1,9 +1,15 @@
 import { useState, type FormEvent } from 'react';
 import { Head, router, useForm } from '@inertiajs/react';
-import { Pencil, Plus, Search, Trash2, X } from 'lucide-react';
+import { Eye, KeyRound, Plus, Search, Trash2, X } from 'lucide-react';
 import AppLayout from '@/Layouts/AppLayout';
 import Pagination from '@/Components/Pagination';
+import PasswordInput from '@/Components/PasswordInput';
+import PasswordMatchIndicator from '@/Components/PasswordMatchIndicator';
 import type { Paginated } from '@/types';
+
+function onlyDigits(val: string): string {
+    return val.replace(/\D/g, '');
+}
 
 interface PenyewaRow {
     penyewa_id: number;
@@ -33,10 +39,11 @@ interface Props {
 
 export default function PenyewaIndex({ penyewa, filters }: Props) {
     const [search, setSearch] = useState(filters.search ?? '');
-    const [modalOpen, setModalOpen] = useState(false);
-    const [editing, setEditing] = useState<PenyewaRow | null>(null);
+    const [createOpen, setCreateOpen] = useState(false);
+    const [detailTarget, setDetailTarget] = useState<PenyewaRow | null>(null);
+    const [passwordTarget, setPasswordTarget] = useState<PenyewaRow | null>(null);
 
-    const form = useForm({
+    const createForm = useForm({
         nik: '',
         nama_lengkap: '',
         jenis_kelamin: 'L' as 'L' | 'P',
@@ -51,44 +58,36 @@ export default function PenyewaIndex({ penyewa, filters }: Props) {
         password: '',
     });
 
+    const resetPasswordForm = useForm({
+        password: '',
+        password_confirmation: '',
+    });
+
     function openCreate() {
-        setEditing(null);
-        form.reset();
-        form.clearErrors();
-        setModalOpen(true);
+        createForm.reset();
+        createForm.clearErrors();
+        setCreateOpen(true);
     }
 
-    function openEdit(row: PenyewaRow) {
-        setEditing(row);
-        form.setData({
-            nik: row.nik,
-            nama_lengkap: row.nama_lengkap,
-            jenis_kelamin: row.jenis_kelamin,
-            no_hp: row.no_hp,
-            email: row.email ?? '',
-            pekerjaan: row.pekerjaan,
-            kontak_darurat_nama: row.kontak_darurat_nama,
-            kontak_darurat_hp: row.kontak_darurat_hp,
-            alamat_asal: row.alamat_asal,
-            buat_akun: false,
-            username: '',
-            password: '',
-        });
-        form.clearErrors();
-        setModalOpen(true);
+    function openResetPassword(row: PenyewaRow) {
+        resetPasswordForm.reset();
+        resetPasswordForm.clearErrors();
+        setPasswordTarget(row);
     }
 
-    function submitForm(e: FormEvent) {
+    function submitCreate(e: FormEvent) {
         e.preventDefault();
-        if (editing) {
-            form.put(`/admin/penyewa/${editing.penyewa_id}`, {
-                onSuccess: () => setModalOpen(false),
-            });
-        } else {
-            form.post('/admin/penyewa', {
-                onSuccess: () => setModalOpen(false),
-            });
-        }
+        createForm.post('/admin/penyewa', {
+            onSuccess: () => setCreateOpen(false),
+        });
+    }
+
+    function submitResetPassword(e: FormEvent) {
+        e.preventDefault();
+        if (!passwordTarget) return;
+        resetPasswordForm.post(`/admin/penyewa/${passwordTarget.penyewa_id}/reset-password`, {
+            onSuccess: () => setPasswordTarget(null),
+        });
     }
 
     function handleSearch(e: FormEvent) {
@@ -104,7 +103,7 @@ export default function PenyewaIndex({ penyewa, filters }: Props) {
     return (
         <AppLayout
             title="Data penyewa"
-            subtitle="Registrasi identitas penghuni, kontak darurat, dan akun portal penyewa."
+            subtitle="Data identitas hanya dapat dibaca oleh admin. Admin hanya dapat mereset kata sandi akun penyewa."
             actions={
                 <button
                     type="button"
@@ -177,14 +176,28 @@ export default function PenyewaIndex({ penyewa, filters }: Props) {
                                         <div className="inline-flex items-center gap-2">
                                             <button
                                                 type="button"
-                                                onClick={() => openEdit(row)}
+                                                onClick={() => setDetailTarget(row)}
+                                                aria-label={`Lihat detail ${row.nama_lengkap}`}
+                                                title="Lihat detail (read-only)"
                                                 className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-[5px] border border-[#e4e4e7] text-[#52525b] hover:bg-[#f4f4f6] hover:text-[#000000]"
                                             >
-                                                <Pencil className="h-4 w-4" strokeWidth={1.5} />
+                                                <Eye className="h-4 w-4" strokeWidth={1.5} />
                                             </button>
+                                            {row.akun ? (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => openResetPassword(row)}
+                                                    aria-label={`Ubah password ${row.nama_lengkap}`}
+                                                    title="Ubah kata sandi"
+                                                    className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-[5px] border border-[#e4e4e7] text-[#52525b] hover:bg-[#f4f4f6] hover:text-[#000000]"
+                                                >
+                                                    <KeyRound className="h-4 w-4" strokeWidth={1.5} />
+                                                </button>
+                                            ) : null}
                                             <button
                                                 type="button"
                                                 onClick={() => handleDelete(row)}
+                                                aria-label={`Hapus ${row.nama_lengkap}`}
                                                 className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-[5px] border border-[#e4e4e7] text-[#52525b] hover:bg-[#f4f4f6] hover:text-rose-700"
                                             >
                                                 <Trash2 className="h-4 w-4" strokeWidth={1.5} />
@@ -214,11 +227,20 @@ export default function PenyewaIndex({ penyewa, filters }: Props) {
                             <div className="mt-4 flex gap-2">
                                 <button
                                     type="button"
-                                    onClick={() => openEdit(row)}
+                                    onClick={() => setDetailTarget(row)}
                                     className="min-h-[44px] flex-1 rounded-[5px] border border-[#e4e4e7] text-sm font-medium"
                                 >
-                                    Ubah
+                                    Detail
                                 </button>
+                                {row.akun ? (
+                                    <button
+                                        type="button"
+                                        onClick={() => openResetPassword(row)}
+                                        className="min-h-[44px] flex-1 rounded-[5px] border border-[#e4e4e7] text-sm font-medium"
+                                    >
+                                        Password
+                                    </button>
+                                ) : null}
                                 <button
                                     type="button"
                                     onClick={() => handleDelete(row)}
@@ -236,40 +258,176 @@ export default function PenyewaIndex({ penyewa, filters }: Props) {
                 </div>
             </div>
 
-            {modalOpen ? (
+            {detailTarget ? (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4">
                     <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-[5px] border border-[#e4e4e7] bg-[#ffffff] p-6">
                         <div className="mb-4 flex items-center justify-between border-b border-[#e4e4e7] pb-3">
-                            <h2 className="text-lg font-semibold">
-                                {editing ? 'Ubah data penyewa' : 'Tambah penyewa'}
-                            </h2>
+                            <div>
+                                <h2 className="text-lg font-semibold text-[#000000]">Detail profil penyewa</h2>
+                                <p className="text-xs text-[#52525b]">Mode baca saja. Penyewa mengubah data melalui portalnya.</p>
+                            </div>
                             <button
                                 type="button"
-                                onClick={() => setModalOpen(false)}
+                                onClick={() => setDetailTarget(null)}
                                 className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[5px] text-[#52525b] hover:bg-[#f4f4f6]"
                             >
                                 <X className="h-4 w-4" strokeWidth={1.5} />
                             </button>
                         </div>
 
-                        <form onSubmit={submitForm} className="space-y-4">
+                        <dl className="divide-y divide-[#e4e4e7] text-sm">
+                            <div className="flex justify-between gap-4 py-2">
+                                <dt className="text-[#52525b]">Nama lengkap</dt>
+                                <dd className="text-right font-medium text-[#000000]">{detailTarget.nama_lengkap}</dd>
+                            </div>
+                            <div className="flex justify-between gap-4 py-2">
+                                <dt className="text-[#52525b]">NIK</dt>
+                                <dd className="font-mono-num text-right text-[#000000]">{detailTarget.nik}</dd>
+                            </div>
+                            <div className="flex justify-between gap-4 py-2">
+                                <dt className="text-[#52525b]">Jenis kelamin</dt>
+                                <dd className="text-right text-[#000000]">
+                                    {detailTarget.jenis_kelamin === 'L' ? 'Laki-laki' : 'Perempuan'}
+                                </dd>
+                            </div>
+                            <div className="flex justify-between gap-4 py-2">
+                                <dt className="text-[#52525b]">No. HP</dt>
+                                <dd className="font-mono-num text-right text-[#000000]">{detailTarget.no_hp}</dd>
+                            </div>
+                            <div className="flex justify-between gap-4 py-2">
+                                <dt className="text-[#52525b]">Email</dt>
+                                <dd className="text-right text-[#000000]">{detailTarget.email ?? '-'}</dd>
+                            </div>
+                            <div className="flex justify-between gap-4 py-2">
+                                <dt className="text-[#52525b]">Pekerjaan</dt>
+                                <dd className="text-right text-[#000000]">{detailTarget.pekerjaan}</dd>
+                            </div>
+                            <div className="flex justify-between gap-4 py-2">
+                                <dt className="text-[#52525b]">Kontak darurat</dt>
+                                <dd className="text-right text-[#000000]">
+                                    {detailTarget.kontak_darurat_nama} (
+                                    <span className="font-mono-num">{detailTarget.kontak_darurat_hp}</span>)
+                                </dd>
+                            </div>
+                            <div className="py-2">
+                                <dt className="text-[#52525b]">Alamat asal</dt>
+                                <dd className="mt-1 text-[#000000]">{detailTarget.alamat_asal}</dd>
+                            </div>
+                            <div className="flex justify-between gap-4 py-2">
+                                <dt className="text-[#52525b]">Username akun</dt>
+                                <dd className="font-mono-num text-right text-[#000000]">
+                                    {detailTarget.akun?.username ?? 'Belum ada'}
+                                </dd>
+                            </div>
+                        </dl>
+                    </div>
+                </div>
+            ) : null}
+
+            {passwordTarget ? (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4">
+                    <div className="w-full max-w-md rounded-[5px] border border-[#e4e4e7] bg-[#ffffff] p-6">
+                        <div className="mb-4 flex items-center justify-between border-b border-[#e4e4e7] pb-3">
+                            <div>
+                                <h2 className="text-lg font-semibold text-[#000000]">Reset kata sandi penyewa</h2>
+                                <p className="font-mono-num text-xs text-[#52525b]">
+                                    {passwordTarget.nama_lengkap} · @{passwordTarget.akun?.username}
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setPasswordTarget(null)}
+                                className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[5px] text-[#52525b] hover:bg-[#f4f4f6]"
+                            >
+                                <X className="h-4 w-4" strokeWidth={1.5} />
+                            </button>
+                        </div>
+
+                        <p className="mb-4 rounded-[5px] bg-[#fafafa] p-3 text-xs text-[#52525b]">
+                            Kata sandi lama penyewa tidak dapat dilihat oleh admin. Masukkan kata sandi baru untuk menggantinya.
+                        </p>
+
+                        <form onSubmit={submitResetPassword} className="space-y-4">
+                            <div>
+                                <label className="mb-1 block text-sm font-medium">Kata sandi baru (min. 6 karakter)</label>
+                                <PasswordInput
+                                    value={resetPasswordForm.data.password}
+                                    onValueChange={(val) => resetPasswordForm.setData('password', val)}
+                                    autoComplete="new-password"
+                                />
+                                {resetPasswordForm.errors.password ? (
+                                    <p className="mt-1 text-xs text-rose-700">{resetPasswordForm.errors.password}</p>
+                                ) : null}
+                            </div>
+
+                            <div>
+                                <label className="mb-1 block text-sm font-medium">Konfirmasi kata sandi baru</label>
+                                <PasswordInput
+                                    value={resetPasswordForm.data.password_confirmation}
+                                    onValueChange={(val) => resetPasswordForm.setData('password_confirmation', val)}
+                                    autoComplete="new-password"
+                                />
+                            </div>
+
+                            <PasswordMatchIndicator
+                                password={resetPasswordForm.data.password}
+                                confirmation={resetPasswordForm.data.password_confirmation}
+                            />
+
+                            <div className="flex justify-end gap-2 pt-2">
+                                <button
+                                    type="button"
+                                    onClick={() => setPasswordTarget(null)}
+                                    className="min-h-[44px] rounded-[5px] border border-[#e4e4e7] px-4 text-sm font-medium"
+                                >
+                                    Batal
+                                </button>
+                                <button
+                                    type="submit"
+                                    disabled={resetPasswordForm.processing}
+                                    className="min-h-[44px] rounded-[5px] bg-[#8e8ea0] px-4 text-sm font-medium text-[#ffffff] hover:bg-[#747488]"
+                                >
+                                    {resetPasswordForm.processing ? 'Menyimpan...' : 'Perbarui kata sandi'}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            ) : null}
+
+            {createOpen ? (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4">
+                    <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-[5px] border border-[#e4e4e7] bg-[#ffffff] p-6">
+                        <div className="mb-4 flex items-center justify-between border-b border-[#e4e4e7] pb-3">
+                            <h2 className="text-lg font-semibold">Tambah penyewa</h2>
+                            <button
+                                type="button"
+                                onClick={() => setCreateOpen(false)}
+                                className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[5px] text-[#52525b] hover:bg-[#f4f4f6]"
+                            >
+                                <X className="h-4 w-4" strokeWidth={1.5} />
+                            </button>
+                        </div>
+
+                        <form onSubmit={submitCreate} className="space-y-4">
                             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                 <div>
-                                    <label className="mb-1 block text-sm font-medium">NIK (16 digit)</label>
+                                    <label className="mb-1 block text-sm font-medium">NIK (16 digit angka)</label>
                                     <input
                                         type="text"
+                                        inputMode="numeric"
                                         maxLength={16}
-                                        value={form.data.nik}
-                                        onChange={(e) => form.setData('nik', e.target.value)}
+                                        value={createForm.data.nik}
+                                        onChange={(e) => createForm.setData('nik', onlyDigits(e.target.value))}
                                         className="min-h-[44px] w-full rounded-[5px] border border-[#e4e4e7] px-3 font-mono-num text-sm"
                                     />
-                                    {form.errors.nik ? <p className="mt-1 text-xs text-rose-700">{form.errors.nik}</p> : null}
+                                    {createForm.errors.nik ? <p className="mt-1 text-xs text-rose-700">{createForm.errors.nik}</p> : null}
                                 </div>
                                 <div>
                                     <label className="mb-1 block text-sm font-medium">Jenis kelamin</label>
                                     <select
-                                        value={form.data.jenis_kelamin}
-                                        onChange={(e) => form.setData('jenis_kelamin', e.target.value as 'L' | 'P')}
+                                        value={createForm.data.jenis_kelamin}
+                                        onChange={(e) => createForm.setData('jenis_kelamin', e.target.value as 'L' | 'P')}
                                         className="min-h-[44px] w-full rounded-[5px] border border-[#e4e4e7] bg-[#ffffff] px-3 text-sm"
                                     >
                                         <option value="L">Laki-laki</option>
@@ -282,28 +440,31 @@ export default function PenyewaIndex({ penyewa, filters }: Props) {
                                 <label className="mb-1 block text-sm font-medium">Nama lengkap</label>
                                 <input
                                     type="text"
-                                    value={form.data.nama_lengkap}
-                                    onChange={(e) => form.setData('nama_lengkap', e.target.value)}
+                                    value={createForm.data.nama_lengkap}
+                                    onChange={(e) => createForm.setData('nama_lengkap', e.target.value)}
                                     className="min-h-[44px] w-full rounded-[5px] border border-[#e4e4e7] px-3 text-sm"
                                 />
                             </div>
 
                             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                 <div>
-                                    <label className="mb-1 block text-sm font-medium">No. HP</label>
+                                    <label className="mb-1 block text-sm font-medium">No. HP (angka)</label>
                                     <input
                                         type="text"
-                                        value={form.data.no_hp}
-                                        onChange={(e) => form.setData('no_hp', e.target.value)}
+                                        inputMode="numeric"
+                                        maxLength={20}
+                                        value={createForm.data.no_hp}
+                                        onChange={(e) => createForm.setData('no_hp', onlyDigits(e.target.value))}
                                         className="min-h-[44px] w-full rounded-[5px] border border-[#e4e4e7] px-3 font-mono-num text-sm"
                                     />
+                                    {createForm.errors.no_hp ? <p className="mt-1 text-xs text-rose-700">{createForm.errors.no_hp}</p> : null}
                                 </div>
                                 <div>
                                     <label className="mb-1 block text-sm font-medium">Email</label>
                                     <input
                                         type="email"
-                                        value={form.data.email}
-                                        onChange={(e) => form.setData('email', e.target.value)}
+                                        value={createForm.data.email}
+                                        onChange={(e) => createForm.setData('email', e.target.value)}
                                         className="min-h-[44px] w-full rounded-[5px] border border-[#e4e4e7] px-3 text-sm"
                                     />
                                 </div>
@@ -313,8 +474,8 @@ export default function PenyewaIndex({ penyewa, filters }: Props) {
                                 <label className="mb-1 block text-sm font-medium">Pekerjaan</label>
                                 <input
                                     type="text"
-                                    value={form.data.pekerjaan}
-                                    onChange={(e) => form.setData('pekerjaan', e.target.value)}
+                                    value={createForm.data.pekerjaan}
+                                    onChange={(e) => createForm.setData('pekerjaan', e.target.value)}
                                     className="min-h-[44px] w-full rounded-[5px] border border-[#e4e4e7] px-3 text-sm"
                                 />
                             </div>
@@ -324,19 +485,24 @@ export default function PenyewaIndex({ penyewa, filters }: Props) {
                                     <label className="mb-1 block text-sm font-medium">Nama kontak darurat</label>
                                     <input
                                         type="text"
-                                        value={form.data.kontak_darurat_nama}
-                                        onChange={(e) => form.setData('kontak_darurat_nama', e.target.value)}
+                                        value={createForm.data.kontak_darurat_nama}
+                                        onChange={(e) => createForm.setData('kontak_darurat_nama', e.target.value)}
                                         className="min-h-[44px] w-full rounded-[5px] border border-[#e4e4e7] px-3 text-sm"
                                     />
                                 </div>
                                 <div>
-                                    <label className="mb-1 block text-sm font-medium">HP kontak darurat</label>
+                                    <label className="mb-1 block text-sm font-medium">HP kontak darurat (angka)</label>
                                     <input
                                         type="text"
-                                        value={form.data.kontak_darurat_hp}
-                                        onChange={(e) => form.setData('kontak_darurat_hp', e.target.value)}
+                                        inputMode="numeric"
+                                        maxLength={20}
+                                        value={createForm.data.kontak_darurat_hp}
+                                        onChange={(e) => createForm.setData('kontak_darurat_hp', onlyDigits(e.target.value))}
                                         className="min-h-[44px] w-full rounded-[5px] border border-[#e4e4e7] px-3 font-mono-num text-sm"
                                     />
+                                    {createForm.errors.kontak_darurat_hp ? (
+                                        <p className="mt-1 text-xs text-rose-700">{createForm.errors.kontak_darurat_hp}</p>
+                                    ) : null}
                                 </div>
                             </div>
 
@@ -344,65 +510,67 @@ export default function PenyewaIndex({ penyewa, filters }: Props) {
                                 <label className="mb-1 block text-sm font-medium">Alamat asal</label>
                                 <textarea
                                     rows={2}
-                                    value={form.data.alamat_asal}
-                                    onChange={(e) => form.setData('alamat_asal', e.target.value)}
+                                    value={createForm.data.alamat_asal}
+                                    onChange={(e) => createForm.setData('alamat_asal', e.target.value)}
                                     className="w-full rounded-[5px] border border-[#e4e4e7] p-3 text-sm"
                                 />
                             </div>
 
-                            {!editing ? (
-                                <div className="rounded-[5px] border border-[#e4e4e7] bg-[#fafafa] p-4">
-                                    <label className="flex items-center gap-2 text-sm font-medium">
-                                        <input
-                                            type="checkbox"
-                                            checked={form.data.buat_akun}
-                                            onChange={(e) => form.setData('buat_akun', e.target.checked)}
-                                            className="h-4 w-4 rounded-[5px] border border-[#e4e4e7]"
-                                        />
-                                        <span>Buat akun login portal penyewa</span>
-                                    </label>
+                            <div className="rounded-[5px] border border-[#e4e4e7] bg-[#fafafa] p-4">
+                                <label className="flex items-center gap-2 text-sm font-medium">
+                                    <input
+                                        type="checkbox"
+                                        checked={createForm.data.buat_akun}
+                                        onChange={(e) => createForm.setData('buat_akun', e.target.checked)}
+                                        className="h-4 w-4 rounded-[5px] border border-[#e4e4e7]"
+                                    />
+                                    <span>Buat akun login portal penyewa</span>
+                                </label>
 
-                                    {form.data.buat_akun ? (
-                                        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                                            <div>
-                                                <label className="mb-1 block text-xs font-medium text-[#52525b]">Username</label>
-                                                <input
-                                                    type="text"
-                                                    value={form.data.username}
-                                                    onChange={(e) => form.setData('username', e.target.value)}
-                                                    className="min-h-[44px] w-full rounded-[5px] border border-[#e4e4e7] bg-[#ffffff] px-3 text-sm"
-                                                />
-                                                {form.errors.username ? <p className="mt-1 text-xs text-rose-700">{form.errors.username}</p> : null}
-                                            </div>
-                                            <div>
-                                                <label className="mb-1 block text-xs font-medium text-[#52525b]">Kata sandi awal</label>
-                                                <input
-                                                    type="password"
-                                                    value={form.data.password}
-                                                    onChange={(e) => form.setData('password', e.target.value)}
-                                                    className="min-h-[44px] w-full rounded-[5px] border border-[#e4e4e7] bg-[#ffffff] px-3 text-sm"
-                                                />
-                                                {form.errors.password ? <p className="mt-1 text-xs text-rose-700">{form.errors.password}</p> : null}
-                                            </div>
+                                {createForm.data.buat_akun ? (
+                                    <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                        <div>
+                                            <label className="mb-1 block text-xs font-medium text-[#52525b]">Username</label>
+                                            <input
+                                                type="text"
+                                                value={createForm.data.username}
+                                                onChange={(e) => createForm.setData('username', e.target.value)}
+                                                className="min-h-[44px] w-full rounded-[5px] border border-[#e4e4e7] bg-[#ffffff] px-3 text-sm"
+                                            />
+                                            {createForm.errors.username ? (
+                                                <p className="mt-1 text-xs text-rose-700">{createForm.errors.username}</p>
+                                            ) : null}
                                         </div>
-                                    ) : null}
-                                </div>
-                            ) : null}
+                                        <div>
+                                            <label className="mb-1 block text-xs font-medium text-[#52525b]">
+                                                Kata sandi awal (min. 6)
+                                            </label>
+                                            <PasswordInput
+                                                value={createForm.data.password}
+                                                onValueChange={(val) => createForm.setData('password', val)}
+                                            />
+                                            {createForm.errors.password ? (
+                                                <p className="mt-1 text-xs text-rose-700">{createForm.errors.password}</p>
+                                            ) : null}
+                                        </div>
+                                    </div>
+                                ) : null}
+                            </div>
 
                             <div className="flex justify-end gap-2 pt-2">
                                 <button
                                     type="button"
-                                    onClick={() => setModalOpen(false)}
+                                    onClick={() => setCreateOpen(false)}
                                     className="min-h-[44px] rounded-[5px] border border-[#e4e4e7] px-4 text-sm font-medium"
                                 >
                                     Batal
                                 </button>
                                 <button
                                     type="submit"
-                                    disabled={form.processing}
+                                    disabled={createForm.processing}
                                     className="min-h-[44px] rounded-[5px] bg-[#8e8ea0] px-4 text-sm font-medium text-[#ffffff] hover:bg-[#747488]"
                                 >
-                                    {form.processing ? 'Menyimpan...' : 'Simpan'}
+                                    {createForm.processing ? 'Menyimpan...' : 'Simpan'}
                                 </button>
                             </div>
                         </form>

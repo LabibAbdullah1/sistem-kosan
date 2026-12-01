@@ -41,6 +41,7 @@ function getNavGroups(peran: Peran): NavGroup[] {
                     { label: 'Ringkasan kamar', href: '/tenant/dashboard', icon: Home, matchPrefix: '/tenant/dashboard' },
                     { label: 'Tagihan & cicilan', href: '/tenant/tagihan', icon: Receipt, matchPrefix: '/tenant/tagihan' },
                     { label: 'Tiket keluhan', href: '/tenant/keluhan', icon: MessageSquareWarning, matchPrefix: '/tenant/keluhan' },
+                    { label: 'Pengaturan akun', href: '/tenant/pengaturan', icon: KeyRound, matchPrefix: '/tenant/pengaturan' },
                 ],
             },
         ];
@@ -63,6 +64,7 @@ function getNavGroups(peran: Peran): NavGroup[] {
             items: [
                 { label: 'Ringkasan', href: '/admin/dashboard', icon: Home, matchPrefix: '/admin/dashboard' },
                 { label: 'Kontrak sewa', href: '/admin/kontrak', icon: FileText, matchPrefix: '/admin/kontrak' },
+                { label: 'Pemesanan kamar', href: '/admin/pemesanan-kamar', icon: Building2, matchPrefix: '/admin/pemesanan-kamar' },
                 { label: 'Meter listrik', href: '/admin/meter-listrik', icon: Zap, matchPrefix: '/admin/meter-listrik' },
                 { label: 'Tagihan & bayar', href: '/admin/tagihan', icon: Receipt, matchPrefix: '/admin/tagihan' },
                 { label: 'Konfirmasi bayar', href: '/admin/konfirmasi-pembayaran', icon: UserCheck, matchPrefix: '/admin/konfirmasi-pembayaran' },
@@ -82,6 +84,7 @@ function getNavGroups(peran: Peran): NavGroup[] {
             title: 'Laporan',
             items: [
                 { label: 'Okupansi properti', href: '/admin/laporan/okupansi', icon: BarChart3, matchPrefix: '/admin/laporan/okupansi' },
+                { label: 'Pendapatan properti', href: '/admin/laporan/pendapatan', icon: BarChart3, matchPrefix: '/admin/laporan/pendapatan' },
                 { label: 'Umur piutang', href: '/admin/laporan/piutang', icon: Receipt, matchPrefix: '/admin/laporan/piutang' },
                 { label: 'Pemakaian listrik', href: '/admin/laporan/listrik', icon: Zap, matchPrefix: '/admin/laporan/listrik' },
                 { label: 'Penyewa tersamar', href: '/admin/laporan/penyewa', icon: UserCheck, matchPrefix: '/admin/laporan/penyewa' },

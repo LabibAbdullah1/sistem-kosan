@@ -80,19 +80,19 @@ SET FOREIGN_KEY_CHECKS = 1;
 
 -- ----------------------------------------------------------------------------
 -- 2. SEED AKUN PENGGUNA (Admin, Operator, Pemilik Properti, dan Penyewa)
---    Password hash Bcrypt standar untuk plain text: "password"
+--    Password hash Bcrypt standar untuk plain text: "password123"
 -- ----------------------------------------------------------------------------
 INSERT INTO akun_pengguna (akun_id, nama_lengkap, username, email, password_hash, peran, status_aktif) VALUES
-(1, 'System Scheduler', 'system_cron', 'cron@kosproperti.id', '$2y$12$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'ADMIN', 1),
-(2, 'Admin Operasional 1', 'admin_rizky', 'rizky@kosproperti.id', '$2y$12$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'OPERATOR', 1),
-(3, 'Admin Operasional 2', 'admin_nadia', 'nadia@kosproperti.id', '$2y$12$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'OPERATOR', 1),
-(4, 'Hendra Wijaya (Owner)', 'owner_hendra', 'hendra@kosproperti.id', '$2y$12$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'PEMILIK', 1),
-(5, 'Siti Aminah (Owner)', 'owner_siti', 'siti@kosproperti.id', '$2y$12$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'PEMILIK', 1),
-(6, 'Ahmad Fauzan', 'tenant_fauzan', 'fauzan@email.com', '$2y$12$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'PENYEWA', 1),
-(7, 'Rina Kartika', 'tenant_rina', 'rina.k@email.com', '$2y$12$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'PENYEWA', 1),
-(8, 'Dimas Pratama', 'tenant_dimas', 'dimas.p@email.com', '$2y$12$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'PENYEWA', 1),
-(9, 'Nabila Putri', 'tenant_nabila', 'nabila@email.com', '$2y$12$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'PENYEWA', 1),
-(10, 'Reza Mahendra', 'tenant_reza', 'reza.m@email.com', '$2y$12$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'PENYEWA', 1);
+(1, 'System Scheduler', 'system_cron', 'cron@kosproperti.id', '$2y$12$kAC1C7elXKKqyc3cUVVR2ubDQ14hUVYfAM5vC1NxoYUL23SjHM7MW', 'ADMIN', 1),
+(2, 'Admin Operasional 1', 'admin_rizky', 'rizky@kosproperti.id', '$2y$12$kAC1C7elXKKqyc3cUVVR2ubDQ14hUVYfAM5vC1NxoYUL23SjHM7MW', 'OPERATOR', 1),
+(3, 'Admin Operasional 2', 'admin_nadia', 'nadia@kosproperti.id', '$2y$12$kAC1C7elXKKqyc3cUVVR2ubDQ14hUVYfAM5vC1NxoYUL23SjHM7MW', 'OPERATOR', 1),
+(4, 'Hendra Wijaya (Owner)', 'owner_hendra', 'hendra@kosproperti.id', '$2y$12$kAC1C7elXKKqyc3cUVVR2ubDQ14hUVYfAM5vC1NxoYUL23SjHM7MW', 'PEMILIK', 1),
+(5, 'Siti Aminah (Owner)', 'owner_siti', 'siti@kosproperti.id', '$2y$12$kAC1C7elXKKqyc3cUVVR2ubDQ14hUVYfAM5vC1NxoYUL23SjHM7MW', 'PEMILIK', 1),
+(6, 'Ahmad Fauzan', 'tenant_fauzan', 'fauzan@email.com', '$2y$12$kAC1C7elXKKqyc3cUVVR2ubDQ14hUVYfAM5vC1NxoYUL23SjHM7MW', 'PENYEWA', 1),
+(7, 'Rina Kartika', 'tenant_rina', 'rina.k@email.com', '$2y$12$kAC1C7elXKKqyc3cUVVR2ubDQ14hUVYfAM5vC1NxoYUL23SjHM7MW', 'PENYEWA', 1),
+(8, 'Dimas Pratama', 'tenant_dimas', 'dimas.p@email.com', '$2y$12$kAC1C7elXKKqyc3cUVVR2ubDQ14hUVYfAM5vC1NxoYUL23SjHM7MW', 'PENYEWA', 1),
+(9, 'Nabila Putri', 'tenant_nabila', 'nabila@email.com', '$2y$12$kAC1C7elXKKqyc3cUVVR2ubDQ14hUVYfAM5vC1NxoYUL23SjHM7MW', 'PENYEWA', 1),
+(10, 'Reza Mahendra', 'tenant_reza', 'reza.m@email.com', '$2y$12$kAC1C7elXKKqyc3cUVVR2ubDQ14hUVYfAM5vC1NxoYUL23SjHM7MW', 'PENYEWA', 1);
 
 -- ----------------------------------------------------------------------------
 -- 3. SEED PEMILIK PROPERTI

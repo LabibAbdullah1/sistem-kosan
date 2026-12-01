@@ -1,5 +1,6 @@
 import { Head, Link, useForm } from '@inertiajs/react';
 import { type FormEvent } from 'react';
+import PasswordInput from '@/Components/PasswordInput';
 import ToastContainer from '@/Components/ToastContainer';
 
 const DEMO_ACCOUNTS = [
@@ -61,13 +62,12 @@ export default function Login() {
                         <label htmlFor="password" className="mb-2 block text-sm font-medium text-[#000000]">
                             Kata sandi
                         </label>
-                        <input
+                        <PasswordInput
                             id="password"
-                            type="password"
                             value={data.password}
-                            onChange={(e) => setData('password', e.target.value)}
+                            onValueChange={(val) => setData('password', val)}
                             autoComplete="current-password"
-                            className="min-h-[44px] w-full rounded-[5px] border border-[#e4e4e7] bg-[#ffffff] px-3 text-base text-[#000000]"
+                            className="text-base"
                         />
                         {errors.password ? (
                             <p className="mt-1 text-sm text-rose-700">{errors.password}</p>

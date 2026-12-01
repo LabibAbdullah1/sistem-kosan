@@ -2,6 +2,12 @@ import { createInertiaApp } from '@inertiajs/react';
 import { createRoot } from 'react-dom/client';
 import type { ComponentType } from 'react';
 
+window.addEventListener('pageshow', (event) => {
+    if (event.persisted) {
+        window.location.reload();
+    }
+});
+
 const pages = import.meta.glob<{ default: ComponentType<Record<string, unknown>> }>(
     './Pages/**/*.tsx',
     { eager: true }

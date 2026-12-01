@@ -10,6 +10,7 @@ const DOT_COLOR: Record<string, string> = {
     SELESAI: 'bg-emerald-600',
     DIKEMBALIKAN_PENUH: 'bg-emerald-600',
     DIKONFIRMASI: 'bg-emerald-600',
+    DISETUJUI: 'bg-emerald-600',
     SEBAGIAN: 'bg-amber-600',
     DIPROSES: 'bg-amber-600',
     MENUNGGU_KONFIRMASI: 'bg-amber-600',

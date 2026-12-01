@@ -110,7 +110,7 @@ Setiap penghuni memiliki portal mandiri pada prefix `/tenant/*`:
 
 ## 5. Akun Uji Coba (`seed.sql`)
 
-Seluruh akun bawaan menggunakan kata sandi `password`:
+Seluruh akun bawaan menggunakan kata sandi `password123`:
 
 | Peran | Username | Email | Halaman Tujuan |
 | :--- | :--- | :--- | :--- |

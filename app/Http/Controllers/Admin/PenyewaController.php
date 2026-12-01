@@ -45,15 +45,20 @@ class PenyewaController extends Controller
             'nik' => ['required', 'digits:16', 'unique:mariadb.penyewa,nik'],
             'nama_lengkap' => ['required', 'string', 'max:120'],
             'jenis_kelamin' => ['required', 'in:L,P'],
-            'no_hp' => ['required', 'string', 'max:20'],
+            'no_hp' => ['required', 'regex:/^[0-9]{8,20}$/'],
             'email' => ['nullable', 'email', 'max:120'],
             'pekerjaan' => ['required', 'string', 'max:80'],
             'kontak_darurat_nama' => ['required', 'string', 'max:100'],
-            'kontak_darurat_hp' => ['required', 'string', 'max:20'],
+            'kontak_darurat_hp' => ['required', 'regex:/^[0-9]{8,20}$/'],
             'alamat_asal' => ['required', 'string'],
             'buat_akun' => ['boolean'],
             'username' => ['nullable', 'required_if:buat_akun,true', 'string', 'max:50', 'unique:mariadb.akun_pengguna,username'],
             'password' => ['nullable', 'required_if:buat_akun,true', 'string', 'min:6'],
+        ], [
+            'nik.digits' => 'NIK harus tepat 16 digit angka.',
+            'no_hp.regex' => 'Nomor HP wajib berupa angka (8-20 digit).',
+            'kontak_darurat_hp.regex' => 'Nomor HP kontak darurat wajib berupa angka (8-20 digit).',
+            'password.min' => 'Kata sandi minimal 6 karakter.',
         ]);
 
         DB::connection('mariadb')->transaction(function () use ($validated) {
@@ -89,25 +94,26 @@ class PenyewaController extends Controller
         return back()->with('success', 'Data penyewa berhasil ditambahkan.');
     }
 
-    public function update(Request $request, int $penyewaId): RedirectResponse
+    public function resetPassword(Request $request, int $penyewaId): RedirectResponse
     {
-        $penyewa = Penyewa::findOrFail($penyewaId);
+        $penyewa = Penyewa::with('akun')->findOrFail($penyewaId);
+
+        if (! $penyewa->akun) {
+            return back()->with('error', 'Penyewa ini belum memiliki akun login.');
+        }
 
         $validated = $request->validate([
-            'nik' => ['required', 'digits:16', "unique:mariadb.penyewa,nik,{$penyewaId},penyewa_id"],
-            'nama_lengkap' => ['required', 'string', 'max:120'],
-            'jenis_kelamin' => ['required', 'in:L,P'],
-            'no_hp' => ['required', 'string', 'max:20'],
-            'email' => ['nullable', 'email', 'max:120'],
-            'pekerjaan' => ['required', 'string', 'max:80'],
-            'kontak_darurat_nama' => ['required', 'string', 'max:100'],
-            'kontak_darurat_hp' => ['required', 'string', 'max:20'],
-            'alamat_asal' => ['required', 'string'],
+            'password' => ['required', 'string', 'min:6', 'confirmed'],
+        ], [
+            'password.min' => 'Kata sandi baru minimal 6 karakter.',
+            'password.confirmed' => 'Konfirmasi kata sandi tidak cocok.',
         ]);
 
-        $penyewa->update($validated);
+        $penyewa->akun->update([
+            'password_hash' => Hash::make($validated['password']),
+        ]);
 
-        return back()->with('success', 'Data penyewa berhasil diperbarui.');
+        return back()->with('success', "Kata sandi akun {$penyewa->akun->username} berhasil diperbarui.");
     }
 
     public function destroy(int $penyewaId): RedirectResponse
