@@ -37,6 +37,12 @@ SET FOREIGN_KEY_CHECKS = 0;
 
 TRUNCATE TABLE log_aktivitas_sistem;
 
+DELETE FROM pengajuan_sewa;
+ALTER TABLE pengajuan_sewa AUTO_INCREMENT = 1;
+
+DELETE FROM pengajuan_pembayaran;
+ALTER TABLE pengajuan_pembayaran AUTO_INCREMENT = 1;
+
 DELETE FROM keluhan_penyewa;
 ALTER TABLE keluhan_penyewa AUTO_INCREMENT = 1;
 
