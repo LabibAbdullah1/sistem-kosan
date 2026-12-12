@@ -48,6 +48,10 @@ class DatabaseProcedureService
         $sqlState = (string) ($e->errorInfo[0] ?? $e->getCode());
         $driverCode = (int) ($e->errorInfo[1] ?? 0);
 
+        if ($sqlState === '23000' && $driverCode === 1062) {
+            return 'GAGAL: Data atau kode transaksi sudah pernah digunakan (duplikat).';
+        }
+
         if ($sqlState !== '45000' && $driverCode !== 1644) {
             return null;
         }

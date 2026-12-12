@@ -4,8 +4,8 @@ import PasswordInput from '@/Components/PasswordInput';
 import ToastContainer from '@/Components/ToastContainer';
 
 const DEMO_ACCOUNTS = [
-    { label: 'Admin', login: 'cron@kosproperti.id', password: 'password123', role: 'ADMIN' },
-    { label: 'Operator', login: 'rizky@kosproperti.id', password: 'password123', role: 'OPERATOR' },
+    { label: 'Admin', login: 'admin@kosproperti.id', password: 'password123', role: 'ADMIN' },
+    { label: 'Operator', login: 'operator1@kosproperti.id', password: 'password123', role: 'OPERATOR' },
     { label: 'Pemilik', login: 'hendra@kosproperti.id', password: 'password123', role: 'PEMILIK' },
     { label: 'Penyewa', login: 'fauzan@email.com', password: 'password123', role: 'PENYEWA' },
 ];
@@ -14,7 +14,6 @@ export default function Login() {
     const { data, setData, post, processing, errors } = useForm({
         login: '',
         password: '',
-        remember: false,
     });
 
     function handleSubmit(e: FormEvent) {
@@ -72,19 +71,6 @@ export default function Login() {
                         {errors.password ? (
                             <p className="mt-1 text-sm text-rose-700">{errors.password}</p>
                         ) : null}
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                        <input
-                            id="remember"
-                            type="checkbox"
-                            checked={data.remember}
-                            onChange={(e) => setData('remember', e.target.checked)}
-                            className="h-4 w-4 rounded-[5px] border border-[#e4e4e7]"
-                        />
-                        <label htmlFor="remember" className="text-sm text-[#52525b]">
-                            Pertahankan sesi masuk
-                        </label>
                     </div>
 
                     <button

@@ -96,6 +96,7 @@ function getNavGroups(peran: Peran): NavGroup[] {
         groups.push({
             title: 'Sistem',
             items: [
+                { label: 'Akun operator', href: '/admin/operator', icon: Users, matchPrefix: '/admin/operator' },
                 { label: 'Audit log', href: '/admin/audit-logs', icon: ScrollText, matchPrefix: '/admin/audit-logs' },
             ],
         });

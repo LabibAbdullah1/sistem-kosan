@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Head, router, useForm } from '@inertiajs/react';
 import AppLayout from '@/Layouts/AppLayout';
 import Pagination from '@/Components/Pagination';
@@ -19,26 +19,41 @@ interface MeterRow {
 interface Props {
     meters: Paginated<MeterRow>;
     kamarOptions: Array<{ unit_id: number; kode_unit: string; nama_unit: string; tarif_kwh: number }>;
+    lastMeters: Record<number, { periode_bulan: string; meter_akhir: number }>;
     filters: { periode_bulan: string };
 }
 
-export default function MeterListrikIndex({ meters, kamarOptions, filters }: Props) {
+export default function MeterListrikIndex({ meters, kamarOptions, lastMeters, filters }: Props) {
     const [periodeFilter, setPeriodeFilter] = useState(filters.periode_bulan ?? '');
+    const initialUnitId = kamarOptions[0]?.unit_id ? String(kamarOptions[0].unit_id) : '';
 
     const form = useForm({
-        unit_id: kamarOptions[0]?.unit_id ? String(kamarOptions[0].unit_id) : '',
+        unit_id: initialUnitId,
         periode_bulan: new Date().toISOString().slice(0, 7),
-        meter_awal: '',
+        meter_awal: initialUnitId && lastMeters[Number(initialUnitId)] ? String(lastMeters[Number(initialUnitId)].meter_akhir) : '0',
         meter_akhir: '',
         tanggal_catat: new Date().toISOString().slice(0, 10),
     });
 
     const dbError = (form.errors as Record<string, string>).database;
+    const selectedKamar = kamarOptions.find((u) => String(u.unit_id) === form.data.unit_id);
+    const prevReading = form.data.unit_id ? lastMeters[Number(form.data.unit_id)] : undefined;
+
+    useEffect(() => {
+        if (!form.data.unit_id) return;
+        const last = lastMeters[Number(form.data.unit_id)];
+        form.setData('meter_awal', last ? String(last.meter_akhir) : '0');
+    }, [form.data.unit_id]);
+
+    const awalNum = Number(form.data.meter_awal || 0);
+    const akhirNum = Number(form.data.meter_akhir || 0);
+    const pemakaianPreview = form.data.meter_akhir !== '' && akhirNum >= awalNum ? akhirNum - awalNum : null;
+    const estimasiBiaya = pemakaianPreview !== null && selectedKamar ? pemakaianPreview * selectedKamar.tarif_kwh : null;
 
     function submitMeter(e: FormEvent) {
         e.preventDefault();
         form.post('/admin/meter-listrik', {
-            onSuccess: () => form.reset('meter_awal', 'meter_akhir'),
+            onSuccess: () => form.reset('meter_akhir'),
         });
     }
 
@@ -50,13 +65,16 @@ export default function MeterListrikIndex({ meters, kamarOptions, filters }: Pro
     return (
         <AppLayout
             title="Meter listrik bulanan"
-            subtitle="Pencatatan kWh per kamar dengan validasi trigger anti-angka mundur."
+            subtitle="Catat angka meteran kWh kamar setiap bulan untuk menghitung tagihan listrik otomatis."
         >
             <Head title="Meter listrik" />
 
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
                 <div className="rounded-[5px] border border-[#e4e4e7] bg-[#ffffff] p-4 sm:p-6">
-                    <h2 className="mb-4 text-base font-semibold text-[#000000]">Catat meter baru</h2>
+                    <h2 className="mb-1 text-base font-semibold text-[#000000]">Catat meter baru</h2>
+                    <p className="mb-4 text-xs text-[#52525b]">
+                        Masukkan angka yang tertera pada kWh-meter kamar bulan ini. Pemakaian dihitung dari selisih meter akhir dikurangi meter awal.
+                    </p>
 
                     {dbError ? (
                         <div className="mb-4 rounded-[5px] border border-rose-300 bg-rose-50 p-3 text-sm text-rose-800">
@@ -78,11 +96,18 @@ export default function MeterListrikIndex({ meters, kamarOptions, filters }: Pro
                                     </option>
                                 ))}
                             </select>
+                            {prevReading ? (
+                                <p className="mt-1 font-mono-num text-xs text-[#52525b]">
+                                    Catatan terakhir ({prevReading.periode_bulan}): {formatAngka(prevReading.meter_akhir)} kWh
+                                </p>
+                            ) : (
+                                <p className="mt-1 text-xs text-[#8e8ea0]">Belum ada riwayat meter sebelumnya.</p>
+                            )}
                         </div>
 
                         <div className="grid grid-cols-2 gap-3">
                             <div>
-                                <label className="mb-1 block text-sm font-medium">Periode</label>
+                                <label className="mb-1 block text-sm font-medium">Periode tagih</label>
                                 <input
                                     type="month"
                                     value={form.data.periode_bulan}
@@ -106,7 +131,7 @@ export default function MeterListrikIndex({ meters, kamarOptions, filters }: Pro
 
                         <div className="grid grid-cols-2 gap-3">
                             <div>
-                                <label className="mb-1 block text-sm font-medium">Meter awal</label>
+                                <label className="mb-1 block text-sm font-medium">Meter awal (kWh)</label>
                                 <input
                                     type="number"
                                     step="0.01"
@@ -114,18 +139,40 @@ export default function MeterListrikIndex({ meters, kamarOptions, filters }: Pro
                                     onChange={(e) => form.setData('meter_awal', e.target.value)}
                                     className="min-h-[44px] w-full rounded-[5px] border border-[#e4e4e7] px-3 font-mono-num text-sm"
                                 />
+                                <p className="mt-1 text-[11px] text-[#8e8ea0]">Otomatis dari meter akhir lalu</p>
                             </div>
                             <div>
-                                <label className="mb-1 block text-sm font-medium">Meter akhir</label>
+                                <label className="mb-1 block text-sm font-medium">Meter akhir (kWh)</label>
                                 <input
                                     type="number"
                                     step="0.01"
                                     value={form.data.meter_akhir}
                                     onChange={(e) => form.setData('meter_akhir', e.target.value)}
+                                    placeholder="Angka di meteran"
                                     className="min-h-[44px] w-full rounded-[5px] border border-[#e4e4e7] px-3 font-mono-num text-sm"
                                 />
+                                <p className="mt-1 text-[11px] text-[#8e8ea0]">Tidak boleh &lt; meter awal</p>
                             </div>
                         </div>
+
+                        {pemakaianPreview !== null && estimasiBiaya !== null ? (
+                            <div className="rounded-[5px] border border-[#e4e4e7] bg-[#fafafa] p-3 text-xs">
+                                <div className="flex justify-between">
+                                    <span className="text-[#52525b]">Pemakaian bulan ini</span>
+                                    <span className="font-mono-num font-semibold text-[#000000]">
+                                        {formatAngka(pemakaianPreview)} kWh
+                                    </span>
+                                </div>
+                                <div className="mt-1 flex justify-between">
+                                    <span className="text-[#52525b]">
+                                        Estimasi biaya ({formatRupiah(selectedKamar?.tarif_kwh ?? 0)}/kWh)
+                                    </span>
+                                    <span className="font-mono-num font-semibold text-[#000000]">
+                                        {formatRupiah(estimasiBiaya)}
+                                    </span>
+                                </div>
+                            </div>
+                        ) : null}
 
                         <button
                             type="submit"

@@ -38,6 +38,14 @@ interface Props {
 export default function TenantTagihan({ tagihan, pengajuan }: Props) {
     const [selected, setSelected] = useState<PortalTagihanRow | null>(null);
     const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+    const [imageModal, setImageModal] = useState<PengajuanRow | null>(null);
+
+    const pendingTagihanNumbers = new Set(
+        pengajuan
+            .filter((p) => p.status_pengajuan === 'MENUNGGU_KONFIRMASI')
+            .map((p) => p.tagihan?.nomor_tagihan)
+            .filter(Boolean)
+    );
 
     const form = useForm<{
         jumlah_bayar: string;
@@ -125,13 +133,19 @@ export default function TenantTagihan({ tagihan, pengajuan }: Props) {
                                     <td className="px-3 py-3 text-right">
                                         <div className="inline-flex items-center gap-2">
                                             {row.status_tagihan !== 'LUNAS' ? (
-                                                <button
-                                                    type="button"
-                                                    onClick={() => openPayModal(row)}
-                                                    className="min-h-[36px] rounded-[5px] bg-[#8e8ea0] px-3 text-xs font-medium text-[#ffffff] hover:bg-[#747488]"
-                                                >
-                                                    Unggah bukti bayar
-                                                </button>
+                                                pendingTagihanNumbers.has(row.nomor_tagihan) ? (
+                                                    <span className="inline-flex min-h-[36px] items-center rounded-[5px] border border-amber-300 bg-amber-50 px-3 text-xs font-medium text-amber-800">
+                                                        Menunggu konfirmasi
+                                                    </span>
+                                                ) : (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => openPayModal(row)}
+                                                        className="min-h-[36px] rounded-[5px] bg-[#8e8ea0] px-3 text-xs font-medium text-[#ffffff] hover:bg-[#747488]"
+                                                    >
+                                                        Unggah bukti bayar
+                                                    </button>
+                                                )
                                             ) : null}
                                             <a
                                                 href={`/tenant/tagihan/${row.tagihan_id}/cetak`}
@@ -168,13 +182,19 @@ export default function TenantTagihan({ tagihan, pengajuan }: Props) {
                             </div>
                             <div className="mt-3 flex gap-2">
                                 {row.status_tagihan !== 'LUNAS' ? (
-                                    <button
-                                        type="button"
-                                        onClick={() => openPayModal(row)}
-                                        className="min-h-[44px] flex-1 rounded-[5px] bg-[#8e8ea0] text-sm font-medium text-[#ffffff]"
-                                    >
-                                        Unggah bukti bayar
-                                    </button>
+                                    pendingTagihanNumbers.has(row.nomor_tagihan) ? (
+                                        <span className="flex min-h-[44px] flex-1 items-center justify-center rounded-[5px] border border-amber-300 bg-amber-50 text-xs font-medium text-amber-800">
+                                            Menunggu konfirmasi
+                                        </span>
+                                    ) : (
+                                        <button
+                                            type="button"
+                                            onClick={() => openPayModal(row)}
+                                            className="min-h-[44px] flex-1 rounded-[5px] bg-[#8e8ea0] text-sm font-medium text-[#ffffff]"
+                                        >
+                                            Unggah bukti bayar
+                                        </button>
+                                    )
                                 ) : null}
                                 <a
                                     href={`/tenant/tagihan/${row.tagihan_id}/cetak`}
@@ -205,27 +225,40 @@ export default function TenantTagihan({ tagihan, pengajuan }: Props) {
                                 key={item.pengajuan_id}
                                 className="flex flex-col gap-3 rounded-[5px] border border-[#e4e4e7] p-4 sm:flex-row sm:items-center sm:justify-between"
                             >
-                                <div>
-                                    <p className="font-mono-num text-xs text-[#8e8ea0]">
-                                        {item.kode_pengajuan} · {item.tagihan?.nomor_tagihan ?? '-'}
-                                    </p>
-                                    <p className="mt-1 font-mono-num text-sm font-medium text-[#000000]">
-                                        {formatRupiah(item.jumlah_bayar)} ({item.metode_bayar})
-                                    </p>
-                                    {item.catatan_admin ? (
-                                        <p className="mt-1 text-xs text-[#52525b]">Catatan admin: {item.catatan_admin}</p>
-                                    ) : null}
+                                <div className="flex items-start gap-3">
+                                    <button
+                                        type="button"
+                                        onClick={() => setImageModal(item)}
+                                        aria-label={`Perbesar bukti ${item.kode_pengajuan}`}
+                                        className="shrink-0 overflow-hidden rounded-[5px] border border-[#e4e4e7] bg-[#fafafa]"
+                                    >
+                                        <img
+                                            src={`/tenant/pengajuan-pembayaran/${item.pengajuan_id}/bukti`}
+                                            alt={`Bukti ${item.kode_pengajuan}`}
+                                            className="h-16 w-16 object-cover"
+                                        />
+                                    </button>
+                                    <div>
+                                        <p className="font-mono-num text-xs text-[#8e8ea0]">
+                                            {item.kode_pengajuan} · {item.tagihan?.nomor_tagihan ?? '-'}
+                                        </p>
+                                        <p className="mt-1 font-mono-num text-sm font-medium text-[#000000]">
+                                            {formatRupiah(item.jumlah_bayar)} ({item.metode_bayar})
+                                        </p>
+                                        {item.catatan_admin ? (
+                                            <p className="mt-1 text-xs text-[#52525b]">Catatan admin: {item.catatan_admin}</p>
+                                        ) : null}
+                                    </div>
                                 </div>
                                 <div className="flex items-center gap-3">
-                                    <a
-                                        href={`/tenant/pengajuan-pembayaran/${item.pengajuan_id}/bukti`}
-                                        target="_blank"
-                                        rel="noreferrer"
+                                    <button
+                                        type="button"
+                                        onClick={() => setImageModal(item)}
                                         className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[5px] border border-[#e4e4e7] px-3 text-xs font-medium hover:bg-[#f4f4f6]"
                                     >
                                         <Image className="h-4 w-4 text-[#52525b]" strokeWidth={1.5} />
-                                        <span>Lihat bukti</span>
-                                    </a>
+                                        <span>Lihat gambar</span>
+                                    </button>
                                     <StatusBadge status={item.status_pengajuan} />
                                 </div>
                             </div>
@@ -233,6 +266,33 @@ export default function TenantTagihan({ tagihan, pengajuan }: Props) {
                     </div>
                 )}
             </div>
+
+            {imageModal ? (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+                    <div className="w-full max-w-lg rounded-[5px] border border-[#e4e4e7] bg-[#ffffff] p-6">
+                        <div className="mb-4 flex items-center justify-between border-b border-[#e4e4e7] pb-3">
+                            <div>
+                                <h2 className="text-base font-semibold">Bukti pembayaran {imageModal.kode_pengajuan}</h2>
+                                <p className="font-mono-num text-xs text-[#52525b]">
+                                    {imageModal.tagihan?.nomor_tagihan ?? '-'} · {formatRupiah(imageModal.jumlah_bayar)}
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setImageModal(null)}
+                                className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[5px] text-[#52525b] hover:bg-[#f4f4f6]"
+                            >
+                                <X className="h-4 w-4" strokeWidth={1.5} />
+                            </button>
+                        </div>
+                        <img
+                            src={`/tenant/pengajuan-pembayaran/${imageModal.pengajuan_id}/bukti`}
+                            alt={`Bukti ${imageModal.kode_pengajuan}`}
+                            className="max-h-[65vh] w-full rounded-[5px] border border-[#e4e4e7] object-contain"
+                        />
+                    </div>
+                </div>
+            ) : null}
 
             {selected ? (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4">

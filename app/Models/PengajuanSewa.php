@@ -21,6 +21,10 @@ class PengajuanSewa extends Model
         'penyewa_id',
         'tanggal_mulai',
         'tanggal_selesai',
+        'nominal_bayar_awal',
+        'metode_bayar',
+        'referensi_bukti',
+        'bukti_bayar_path',
         'catatan_penyewa',
         'status_pengajuan',
         'diproses_oleh',
@@ -33,6 +37,7 @@ class PengajuanSewa extends Model
         return [
             'tanggal_mulai' => 'date:Y-m-d',
             'tanggal_selesai' => 'date:Y-m-d',
+            'nominal_bayar_awal' => 'float',
             'dibuat_pada' => 'datetime',
             'diproses_pada' => 'datetime',
         ];

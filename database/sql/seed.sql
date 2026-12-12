@@ -89,9 +89,9 @@ SET FOREIGN_KEY_CHECKS = 1;
 --    Password hash Bcrypt standar untuk plain text: "password123"
 -- ----------------------------------------------------------------------------
 INSERT INTO akun_pengguna (akun_id, nama_lengkap, username, email, password_hash, peran, status_aktif) VALUES
-(1, 'System Scheduler', 'system_cron', 'cron@kosproperti.id', '$2y$12$kAC1C7elXKKqyc3cUVVR2ubDQ14hUVYfAM5vC1NxoYUL23SjHM7MW', 'ADMIN', 1),
-(2, 'Admin Operasional 1', 'admin_rizky', 'rizky@kosproperti.id', '$2y$12$kAC1C7elXKKqyc3cUVVR2ubDQ14hUVYfAM5vC1NxoYUL23SjHM7MW', 'OPERATOR', 1),
-(3, 'Admin Operasional 2', 'admin_nadia', 'nadia@kosproperti.id', '$2y$12$kAC1C7elXKKqyc3cUVVR2ubDQ14hUVYfAM5vC1NxoYUL23SjHM7MW', 'OPERATOR', 1),
+(1, 'System Scheduler', 'system_cron', 'admin@kosproperti.id', '$2y$12$kAC1C7elXKKqyc3cUVVR2ubDQ14hUVYfAM5vC1NxoYUL23SjHM7MW', 'ADMIN', 1),
+(2, 'Admin Operasional 1', 'admin_rizky', 'operator1@kosproperti.id', '$2y$12$kAC1C7elXKKqyc3cUVVR2ubDQ14hUVYfAM5vC1NxoYUL23SjHM7MW', 'OPERATOR', 1),
+(3, 'Admin Operasional 2', 'admin_nadia', 'operator2@kosproperti.id', '$2y$12$kAC1C7elXKKqyc3cUVVR2ubDQ14hUVYfAM5vC1NxoYUL23SjHM7MW', 'OPERATOR', 1),
 (4, 'Hendra Wijaya (Owner)', 'owner_hendra', 'hendra@kosproperti.id', '$2y$12$kAC1C7elXKKqyc3cUVVR2ubDQ14hUVYfAM5vC1NxoYUL23SjHM7MW', 'PEMILIK', 1),
 (5, 'Siti Aminah (Owner)', 'owner_siti', 'siti@kosproperti.id', '$2y$12$kAC1C7elXKKqyc3cUVVR2ubDQ14hUVYfAM5vC1NxoYUL23SjHM7MW', 'PEMILIK', 1),
 (6, 'Ahmad Fauzan', 'tenant_fauzan', 'fauzan@email.com', '$2y$12$kAC1C7elXKKqyc3cUVVR2ubDQ14hUVYfAM5vC1NxoYUL23SjHM7MW', 'PENYEWA', 1),

@@ -7,6 +7,7 @@ use App\Models\PengajuanPembayaran;
 use App\Models\PengajuanSewa;
 use App\Models\Penyewa;
 use App\Models\TagihanBulanan;
+use App\Models\UnitProperti;
 use App\Services\DatabaseProcedureService;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -157,9 +158,17 @@ class SistemKosanTest extends TestCase
         $this->actingAs($penyewaAkun)->post("/tenant/tagihan/{$tagihan->tagihan_id}/bayar", [
             'jumlah_bayar' => 50000,
             'metode_bayar' => 'QRIS',
-            'referensi_bukti' => 'TEST-UPLOAD',
+            'referensi_bukti' => 'TEST-UPLOAD-UNIK',
             'bukti_gambar' => UploadedFile::fake()->image('bukti.jpg'),
         ])->assertSessionHas('success');
+
+        // Duplicate submission for the same bill while pending must be rejected.
+        $this->actingAs($penyewaAkun)->post("/tenant/tagihan/{$tagihan->tagihan_id}/bayar", [
+            'jumlah_bayar' => 50000,
+            'metode_bayar' => 'QRIS',
+            'referensi_bukti' => 'TEST-UPLOAD-UNIK',
+            'bukti_gambar' => UploadedFile::fake()->image('bukti2.jpg'),
+        ])->assertSessionHasErrors('database');
 
         $tagihan->refresh();
         $this->assertSame($sisaAwal, (float) $tagihan->sisa_tagihan);
@@ -209,33 +218,49 @@ class SistemKosanTest extends TestCase
 
     public function test_tenant_can_book_available_room_and_admin_processes_via_sp(): void
     {
+        Storage::fake('local');
         $fauzan = AkunPengguna::where('username', 'tenant_fauzan')->firstOrFail();
         $reza = AkunPengguna::where('username', 'tenant_reza')->firstOrFail();
         $operator = AkunPengguna::where('username', 'admin_rizky')->firstOrFail();
 
+        $availableUnit = UnitProperti::where('tipe_unit', 'KAMAR')
+            ->where('status_unit', 'TERSEDIA')
+            ->firstOrFail();
+
         // Fauzan already has an active contract, so booking must be rejected.
         $this->actingAs($fauzan)->post('/tenant/pemesanan-kamar', [
-            'unit_id' => 6,
+            'unit_id' => $availableUnit->unit_id,
             'tanggal_mulai' => '2026-12-01',
             'tanggal_selesai' => '2027-06-01',
+            'nominal_bayar_awal' => 1100000,
+            'metode_bayar' => 'QRIS',
+            'bukti_gambar' => UploadedFile::fake()->image('dp.jpg'),
         ])->assertSessionHasErrors('database');
 
-        // Reza has no active contract and can submit a booking for A-103 (unit_id = 6).
+        // Reza has no active contract and can submit a booking + initial payment proof.
         $this->actingAs($reza)->post('/tenant/pemesanan-kamar', [
-            'unit_id' => 6,
+            'unit_id' => $availableUnit->unit_id,
             'tanggal_mulai' => '2026-12-01',
             'tanggal_selesai' => '2027-06-01',
+            'nominal_bayar_awal' => 1100000,
+            'metode_bayar' => 'QRIS',
+            'referensi_bukti' => 'DP-AWAL-01',
+            'bukti_gambar' => UploadedFile::fake()->image('dp.jpg'),
             'catatan_penyewa' => 'Uji pemesanan mandiri',
         ])->assertSessionHas('success');
 
         $booking = PengajuanSewa::latest('pengajuan_sewa_id')->firstOrFail();
         $this->assertSame('MENUNGGU_KONFIRMASI', $booking->status_pengajuan);
+        $this->assertNotNull($booking->bukti_bayar_path);
 
         // Second concurrent booking while pending must be rejected.
         $this->actingAs($reza)->post('/tenant/pemesanan-kamar', [
             'unit_id' => 7,
             'tanggal_mulai' => '2026-12-01',
             'tanggal_selesai' => '2027-06-01',
+            'nominal_bayar_awal' => 1850000,
+            'metode_bayar' => 'QRIS',
+            'bukti_gambar' => UploadedFile::fake()->image('dp2.jpg'),
         ])->assertSessionHasErrors('database');
 
         // Admin views & rejects via sp_konfirmasi_pengajuan_sewa.
@@ -320,5 +345,50 @@ class SistemKosanTest extends TestCase
         $this->post('/logout')->assertRedirect('/login');
         $this->get('/admin/dashboard')->assertRedirect('/login');
         $this->get('/tenant/dashboard')->assertRedirect('/login');
+    }
+
+    public function test_admin_can_manage_operators_while_operator_cannot(): void
+    {
+        $admin = AkunPengguna::where('username', 'system_cron')->firstOrFail();
+        $operator = AkunPengguna::where('username', 'admin_rizky')->firstOrFail();
+
+        $this->actingAs($operator)->get('/admin/operator')->assertStatus(403);
+        $this->actingAs($admin)->get('/admin/operator')->assertStatus(200);
+
+        $this->actingAs($admin)->post('/admin/operator', [
+            'nama_lengkap' => 'Operator Uji',
+            'username' => 'opr_uji_1',
+            'email' => 'opr_uji_1@kosproperti.id',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+        ])->assertSessionHas('success');
+
+        $created = AkunPengguna::where('username', 'opr_uji_1')->first();
+        $this->assertNotNull($created);
+        $this->assertSame('OPERATOR', $created->peran);
+
+        $this->actingAs($admin)->put("/admin/operator/{$created->akun_id}", [
+            'nama_lengkap' => 'Operator Uji Diperbarui',
+            'username' => 'opr_uji_1',
+            'email' => 'opr_uji_1@kosproperti.id',
+            'status_aktif' => false,
+        ])->assertSessionHas('success');
+
+        $created->refresh();
+        $this->assertSame('Operator Uji Diperbarui', $created->nama_lengkap);
+        $this->assertFalse($created->status_aktif);
+
+        $this->actingAs($admin)->delete("/admin/operator/{$created->akun_id}")
+            ->assertSessionHas('success');
+
+        $this->assertNull(AkunPengguna::find($created->akun_id));
+    }
+
+    public function test_custom_error_pages_render_for_404_and_403(): void
+    {
+        $this->get('/halaman-tidak-ada-xyz')->assertStatus(404);
+
+        $penyewa = AkunPengguna::where('username', 'tenant_fauzan')->firstOrFail();
+        $this->actingAs($penyewa)->get('/admin/dashboard')->assertStatus(403);
     }
 }

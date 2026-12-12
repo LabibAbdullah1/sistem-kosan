@@ -114,9 +114,9 @@ Seluruh akun bawaan menggunakan kata sandi `password123`:
 
 | Peran | Username | Email | Halaman Tujuan |
 | :--- | :--- | :--- | :--- |
-| `ADMIN` | `system_cron` | `cron@kosproperti.id` | `/admin/dashboard` |
-| `OPERATOR` | `admin_rizky` | `rizky@kosproperti.id` | `/admin/dashboard` |
-| `OPERATOR` | `admin_nadia` | `nadia@kosproperti.id` | `/admin/dashboard` |
+| `ADMIN` | `system_cron` | `admin@kosproperti.id` | `/admin/dashboard` |
+| `OPERATOR` | `admin_rizky` | `operator1@kosproperti.id` | `/admin/dashboard` |
+| `OPERATOR` | `admin_nadia` | `operator2@kosproperti.id` | `/admin/dashboard` |
 | `PEMILIK` | `owner_hendra` | `hendra@kosproperti.id` | `/owner/dashboard` |
 | `PEMILIK` | `owner_siti` | `siti@kosproperti.id` | `/owner/dashboard` |
 | `PENYEWA` | `tenant_fauzan` | `fauzan@email.com` | `/tenant/dashboard` |

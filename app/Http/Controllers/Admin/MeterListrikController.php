@@ -29,11 +29,21 @@ class MeterListrikController extends Controller
             ->paginate(15)
             ->withQueryString();
 
+        $lastMeters = PencatatanMeterListrik::query()
+            ->orderByDesc('periode_bulan')
+            ->get(['unit_id', 'periode_bulan', 'meter_akhir'])
+            ->unique('unit_id')
+            ->mapWithKeys(fn ($m) => [$m->unit_id => [
+                'periode_bulan' => $m->periode_bulan,
+                'meter_akhir' => (float) $m->meter_akhir,
+            ]]);
+
         return Inertia::render('Admin/MeterListrik/Index', [
             'meters' => $meters,
             'kamarOptions' => UnitProperti::where('tipe_unit', 'KAMAR')
                 ->orderBy('kode_unit')
                 ->get(['unit_id', 'kode_unit', 'nama_unit', 'tarif_kwh']),
+            'lastMeters' => $lastMeters,
             'filters' => ['periode_bulan' => $periode],
         ]);
     }

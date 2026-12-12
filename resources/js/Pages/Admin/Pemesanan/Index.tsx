@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Head, router, useForm } from '@inertiajs/react';
-import { Check, X } from 'lucide-react';
+import { Check, Image, X } from 'lucide-react';
 import AppLayout from '@/Layouts/AppLayout';
 import Pagination from '@/Components/Pagination';
 import StatusBadge from '@/Components/StatusBadge';
@@ -12,6 +12,10 @@ interface PengajuanSewaRow {
     kode_pengajuan: string;
     tanggal_mulai: string;
     tanggal_selesai: string;
+    nominal_bayar_awal: number | null;
+    metode_bayar: string | null;
+    referensi_bukti: string | null;
+    bukti_bayar_path: string | null;
     catatan_penyewa: string | null;
     status_pengajuan: 'MENUNGGU_KONFIRMASI' | 'DISETUJUI' | 'DITOLAK';
     catatan_admin: string | null;
@@ -38,6 +42,7 @@ export default function PemesananAdminIndex({ pengajuan, filters }: Props) {
     const [statusFilter, setStatusFilter] = useState(filters.status ?? 'MENUNGGU_KONFIRMASI');
     const [approveTarget, setApproveTarget] = useState<PengajuanSewaRow | null>(null);
     const [rejectTarget, setRejectTarget] = useState<PengajuanSewaRow | null>(null);
+    const [imageTarget, setImageTarget] = useState<PengajuanSewaRow | null>(null);
 
     const approveForm = useForm({
         nomor_kontrak: '',
@@ -136,6 +141,12 @@ export default function PemesananAdminIndex({ pengajuan, filters }: Props) {
                                     Kamar <span className="font-mono-num font-medium text-[#000000]">{row.unit?.kode_unit}</span> ({row.unit?.nama_unit}) ·{' '}
                                     <span className="font-mono-num">{formatTanggal(row.tanggal_mulai)} - {formatTanggal(row.tanggal_selesai)}</span>
                                 </p>
+                                {row.nominal_bayar_awal ? (
+                                    <p className="mt-1 font-mono-num text-xs font-medium text-[#000000]">
+                                        Pembayaran awal: {formatRupiah(row.nominal_bayar_awal)} ({row.metode_bayar ?? '-'})
+                                        {row.referensi_bukti ? ` · Ref: ${row.referensi_bukti}` : ''}
+                                    </p>
+                                ) : null}
                                 {row.catatan_penyewa ? (
                                     <p className="mt-1 text-xs text-[#52525b]">Catatan penyewa: {row.catatan_penyewa}</p>
                                 ) : null}
@@ -144,29 +155,41 @@ export default function PemesananAdminIndex({ pengajuan, filters }: Props) {
                                 ) : null}
                             </div>
 
-                            {row.status_pengajuan === 'MENUNGGU_KONFIRMASI' ? (
-                                <div className="flex flex-wrap gap-2">
+                            <div className="flex flex-wrap gap-2">
+                                {row.bukti_bayar_path ? (
                                     <button
                                         type="button"
-                                        onClick={() => openApprove(row)}
-                                        className="inline-flex min-h-[44px] items-center gap-2 rounded-[5px] bg-[#8e8ea0] px-4 text-sm font-medium text-[#ffffff] hover:bg-[#747488]"
+                                        onClick={() => setImageTarget(row)}
+                                        className="inline-flex min-h-[44px] items-center gap-2 rounded-[5px] border border-[#e4e4e7] bg-[#ffffff] px-3 text-sm font-medium hover:bg-[#f4f4f6]"
                                     >
-                                        <Check className="h-4 w-4" strokeWidth={1.5} />
-                                        <span>Setujui &amp; buat kontrak</span>
+                                        <Image className="h-4 w-4 text-[#52525b]" strokeWidth={1.5} />
+                                        <span>Lihat bukti</span>
                                     </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            rejectForm.clearErrors();
-                                            setRejectTarget(row);
-                                        }}
-                                        className="inline-flex min-h-[44px] items-center gap-2 rounded-[5px] border border-[#e4e4e7] bg-[#ffffff] px-4 text-sm font-medium text-rose-700 hover:bg-[#f4f4f6]"
-                                    >
-                                        <X className="h-4 w-4" strokeWidth={1.5} />
-                                        <span>Tolak</span>
-                                    </button>
-                                </div>
-                            ) : null}
+                                ) : null}
+                                {row.status_pengajuan === 'MENUNGGU_KONFIRMASI' ? (
+                                    <>
+                                        <button
+                                            type="button"
+                                            onClick={() => openApprove(row)}
+                                            className="inline-flex min-h-[44px] items-center gap-2 rounded-[5px] bg-[#8e8ea0] px-4 text-sm font-medium text-[#ffffff] hover:bg-[#747488]"
+                                        >
+                                            <Check className="h-4 w-4" strokeWidth={1.5} />
+                                            <span>Setujui &amp; buat kontrak</span>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                rejectForm.clearErrors();
+                                                setRejectTarget(row);
+                                            }}
+                                            className="inline-flex min-h-[44px] items-center gap-2 rounded-[5px] border border-[#e4e4e7] bg-[#ffffff] px-4 text-sm font-medium text-rose-700 hover:bg-[#f4f4f6]"
+                                        >
+                                            <X className="h-4 w-4" strokeWidth={1.5} />
+                                            <span>Tolak</span>
+                                        </button>
+                                    </>
+                                ) : null}
+                            </div>
                         </div>
                     ))}
 
@@ -181,6 +204,33 @@ export default function PemesananAdminIndex({ pengajuan, filters }: Props) {
                     <Pagination links={pengajuan.links} total={pengajuan.total} />
                 </div>
             </div>
+
+            {imageTarget ? (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+                    <div className="w-full max-w-lg rounded-[5px] border border-[#e4e4e7] bg-[#ffffff] p-6">
+                        <div className="mb-4 flex items-center justify-between border-b border-[#e4e4e7] pb-3">
+                            <div>
+                                <h2 className="text-base font-semibold">Bukti bayar awal {imageTarget.kode_pengajuan}</h2>
+                                <p className="font-mono-num text-xs text-[#52525b]">
+                                    {imageTarget.penyewa?.nama_lengkap} · {formatRupiah(imageTarget.nominal_bayar_awal ?? 0)}
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setImageTarget(null)}
+                                className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[5px] text-[#52525b] hover:bg-[#f4f4f6]"
+                            >
+                                <X className="h-4 w-4" strokeWidth={1.5} />
+                            </button>
+                        </div>
+                        <img
+                            src={`/admin/pemesanan-kamar/${imageTarget.pengajuan_sewa_id}/bukti`}
+                            alt={`Bukti ${imageTarget.kode_pengajuan}`}
+                            className="max-h-[65vh] w-full rounded-[5px] border border-[#e4e4e7] object-contain"
+                        />
+                    </div>
+                </div>
+            ) : null}
 
             {approveTarget ? (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4">

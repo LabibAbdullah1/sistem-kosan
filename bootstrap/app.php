@@ -7,6 +7,8 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Symfony\Component\HttpFoundation\Response;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -28,4 +30,28 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+
+        $exceptions->respond(function (Response $response, \Throwable $exception, Request $request) {
+            $status = $response->getStatusCode();
+
+            if ($request->is('api/*') || $request->expectsJson()) {
+                return $response;
+            }
+
+            $handledStatuses = config('app.debug')
+                ? [403, 404, 419, 503]
+                : [403, 404, 419, 500, 503];
+
+            if (in_array($status, $handledStatuses, true)) {
+                return Inertia::render('Errors/Error', [
+                    'status' => $status,
+                    'homeUrl' => $request->user()?->homeRoute() ?? route('home'),
+                    'isAuthenticated' => (bool) $request->user(),
+                ])
+                    ->toResponse($request)
+                    ->setStatusCode($status);
+            }
+
+            return $response;
+        });
     })->create();

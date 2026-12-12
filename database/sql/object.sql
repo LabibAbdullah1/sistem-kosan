@@ -541,6 +541,11 @@ BEGIN
     END IF;
 
     IF p_keputusan = 'DIKONFIRMASI' THEN
+        IF EXISTS (SELECT 1 FROM pembayaran_tagihan WHERE kode_pembayaran = p_kode_pembayaran) THEN
+            SIGNAL SQLSTATE '45000'
+                SET MESSAGE_TEXT = 'GAGAL: Kode pembayaran sudah pernah digunakan (duplikat).';
+        END IF;
+
         SELECT sisa_tagihan
           INTO v_sisa_terkunci
           FROM tagihan_bulanan

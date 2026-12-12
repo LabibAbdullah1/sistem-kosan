@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\KonfirmasiPembayaranController;
 use App\Http\Controllers\Admin\KontrakSewaController;
 use App\Http\Controllers\Admin\LaporanController;
 use App\Http\Controllers\Admin\MeterListrikController;
+use App\Http\Controllers\Admin\OperatorController;
 use App\Http\Controllers\Admin\PembayaranController;
 use App\Http\Controllers\Admin\PemilikController;
 use App\Http\Controllers\Admin\PengajuanSewaAdminController;
@@ -72,6 +73,7 @@ Route::prefix('admin')
         Route::get('/pemesanan-kamar', [PengajuanSewaAdminController::class, 'index'])->name('pemesanan.index');
         Route::post('/pemesanan-kamar/{pengajuanSewaId}/approve', [PengajuanSewaAdminController::class, 'approve'])->name('pemesanan.approve');
         Route::post('/pemesanan-kamar/{pengajuanSewaId}/reject', [PengajuanSewaAdminController::class, 'reject'])->name('pemesanan.reject');
+        Route::get('/pemesanan-kamar/{pengajuanSewaId}/bukti', [PengajuanSewaAdminController::class, 'bukti'])->name('pemesanan.bukti');
 
         Route::get('/meter-listrik', [MeterListrikController::class, 'index'])->name('meter.index');
         Route::post('/meter-listrik', [MeterListrikController::class, 'store'])->name('meter.store');
@@ -99,6 +101,14 @@ Route::prefix('admin')
         Route::get('/audit-logs', [AuditLogController::class, 'index'])
             ->middleware('role:ADMIN')
             ->name('audit-logs.index');
+
+        Route::middleware('role:ADMIN')->group(function () {
+            Route::get('/operator', [OperatorController::class, 'index'])->name('operator.index');
+            Route::post('/operator', [OperatorController::class, 'store'])->name('operator.store');
+            Route::put('/operator/{akunId}', [OperatorController::class, 'update'])->name('operator.update');
+            Route::patch('/operator/{akunId}/status', [OperatorController::class, 'toggleStatus'])->name('operator.toggle-status');
+            Route::delete('/operator/{akunId}', [OperatorController::class, 'destroy'])->name('operator.destroy');
+        });
     });
 
 Route::prefix('owner')
@@ -114,6 +124,7 @@ Route::prefix('tenant')
     ->group(function () {
         Route::get('/dashboard', [TenantDashboardController::class, 'index'])->name('dashboard');
         Route::post('/pemesanan-kamar', [TenantBookingController::class, 'store'])->name('pemesanan.store');
+        Route::get('/pemesanan-kamar/{pengajuanSewaId}/bukti', [TenantBookingController::class, 'bukti'])->name('pemesanan.bukti');
         Route::get('/tagihan', [TenantPembayaranController::class, 'index'])->name('tagihan.index');
         Route::post('/tagihan/{tagihanId}/bayar', [TenantPembayaranController::class, 'store'])->name('tagihan.bayar');
         Route::get('/pengajuan-pembayaran/{pengajuanId}/bukti', [TenantPembayaranController::class, 'bukti'])->name('pengajuan.bukti');

@@ -50,7 +50,7 @@ class AuthenticatedSessionController extends Controller
             ]);
         }
 
-        Auth::login($user, $request->boolean('remember'));
+        Auth::login($user);
         $request->session()->regenerate();
 
         return redirect()->intended($user->homeRoute());

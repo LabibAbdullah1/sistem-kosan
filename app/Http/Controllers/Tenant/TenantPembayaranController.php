@@ -81,20 +81,58 @@ class TenantPembayaranController extends Controller
         }
 
         $path = $request->file('bukti_gambar')->store('bukti-pembayaran', 'local');
-        $kodePengajuan = 'SUB-'.now()->format('YmdHis').'-'.Str::upper(Str::random(4));
+        $referensi = trim((string) ($validated['referensi_bukti'] ?? ''));
 
-        PengajuanPembayaran::create([
-            'kode_pengajuan' => $kodePengajuan,
-            'tagihan_id' => $tagihanId,
-            'akun_id' => $user->akun_id,
-            'jumlah_bayar' => $validated['jumlah_bayar'],
-            'metode_bayar' => $validated['metode_bayar'],
-            'referensi_bukti' => $validated['referensi_bukti'] ?? null,
-            'bukti_path' => $path,
-            'status_pengajuan' => 'MENUNGGU_KONFIRMASI',
-        ]);
+        DB::connection('mariadb')->transaction(function () use ($tagihanId, $user, $validated, $referensi, $path) {
+            // Lock tagihan row to prevent duplicate concurrent submissions for the same bill.
+            DB::connection('mariadb')
+                ->table('tagihan_bulanan')
+                ->where('tagihan_id', $tagihanId)
+                ->lockForUpdate()
+                ->first();
 
-        return back()->with('success', "Bukti pembayaran {$kodePengajuan} dikirim. Menunggu konfirmasi admin agar dinyatakan sah.");
+            $hasPending = PengajuanPembayaran::where('tagihan_id', $tagihanId)
+                ->where('akun_id', $user->akun_id)
+                ->where('status_pengajuan', 'MENUNGGU_KONFIRMASI')
+                ->exists();
+
+            if ($hasPending) {
+                throw ValidationException::withMessages([
+                    'database' => 'GAGAL: Tagihan ini masih memiliki bukti pembayaran yang menunggu konfirmasi admin.',
+                ]);
+            }
+
+            if ($referensi !== '') {
+                $dupRef = PengajuanPembayaran::where('referensi_bukti', $referensi)
+                    ->whereIn('status_pengajuan', ['MENUNGGU_KONFIRMASI', 'DIKONFIRMASI'])
+                    ->exists()
+                    || DB::connection('mariadb')
+                        ->table('pembayaran_tagihan')
+                        ->where('referensi_bukti', $referensi)
+                        ->exists();
+
+                if ($dupRef) {
+                    throw ValidationException::withMessages([
+                        'referensi_bukti' => 'Kode/referensi bukti pembayaran ini sudah pernah digunakan.',
+                    ]);
+                }
+            }
+
+            $kodePengajuan = 'SUB-'.now()->format('YmdHis').'-'.Str::upper(Str::random(4));
+
+            PengajuanPembayaran::create([
+                'kode_pengajuan' => $kodePengajuan,
+                'tagihan_id' => $tagihanId,
+                'akun_id' => $user->akun_id,
+                'jumlah_bayar' => $validated['jumlah_bayar'],
+                'metode_bayar' => $validated['metode_bayar'],
+                'referensi_bukti' => $referensi !== '' ? $referensi : null,
+                'bukti_path' => $path,
+                'status_pengajuan' => 'MENUNGGU_KONFIRMASI',
+            ]);
+        });
+
+        return back()->with('success', 'Bukti pembayaran dikirim. Menunggu konfirmasi admin agar dinyatakan sah.');
     }
 
     public function bukti(Request $request, int $pengajuanId): BinaryFileResponse

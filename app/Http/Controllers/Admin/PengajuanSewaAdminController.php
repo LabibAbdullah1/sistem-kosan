@@ -7,8 +7,10 @@ use App\Models\PengajuanSewa;
 use App\Services\DatabaseProcedureService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class PengajuanSewaAdminController extends Controller
 {
@@ -77,5 +79,13 @@ class PengajuanSewaAdminController extends Controller
         ]);
 
         return back()->with('success', 'Pengajuan pemesanan kamar ditolak.');
+    }
+
+    public function bukti(int $pengajuanSewaId): BinaryFileResponse
+    {
+        $pengajuan = PengajuanSewa::findOrFail($pengajuanSewaId);
+        abort_unless($pengajuan->bukti_bayar_path && Storage::disk('local')->exists($pengajuan->bukti_bayar_path), 404);
+
+        return response()->file(Storage::disk('local')->path($pengajuan->bukti_bayar_path));
     }
 }
