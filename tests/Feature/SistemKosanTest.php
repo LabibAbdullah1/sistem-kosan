@@ -391,4 +391,25 @@ class SistemKosanTest extends TestCase
         $penyewa = AkunPengguna::where('username', 'tenant_fauzan')->firstOrFail();
         $this->actingAs($penyewa)->get('/admin/dashboard')->assertStatus(403);
     }
+
+    public function test_duplicate_email_registration_returns_clean_validation_error(): void
+    {
+        $response = $this->from('/register')->post('/register', [
+            'nama_lengkap' => 'Duplikat Email',
+            'username' => 'dup_email_test',
+            'email' => 'fauzan@email.com',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+            'nik' => '1471999900002222',
+            'jenis_kelamin' => 'L',
+            'no_hp' => '081200001234',
+            'pekerjaan' => 'Mahasiswa',
+            'kontak_darurat_nama' => 'Budi',
+            'kontak_darurat_hp' => '081200005678',
+            'alamat_asal' => 'Pekanbaru',
+        ]);
+
+        $response->assertRedirect('/register');
+        $response->assertSessionHasErrors('email');
+    }
 }
